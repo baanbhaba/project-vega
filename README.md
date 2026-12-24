@@ -1,7 +1,7 @@
-# ⚡ Vega — A Blazing-Fast File Manager for Linux
+# Vega — File Manager for Linux
 
 > A GPU-accelerated file manager built in **Rust (2024 Edition) + Slint 1.9**.  
-> Speed-first. No KDE bloat. No Electron.
+> Native Linux file manager without KDE or Electron dependencies.
 
 ---
 
