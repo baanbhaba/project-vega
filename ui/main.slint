@@ -1,7 +1,6 @@
 // Vega File Manager — Main Slint UI Definition
-// Dark minimalist theme: OLED black / slate charcoal with accent colors
 
-import { ListView, ScrollView } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 
 // ── Data Structs ────────────────────────────────────────────────────────────
 export struct PlaceData {
@@ -20,94 +19,236 @@ export struct EntryData {
     name-color: color,
     git-color: color,
     is-dir: bool,
+    selected: bool,
+    has-custom-color: bool,
+    has-thumbnail: bool,
+    thumbnail: image,
 }
 
-// ── Palette ─────────────────────────────────────────────────────────────────
-global Palette {
-    // Backgrounds
-    out property <color> bg-base:      #0d0d0d;   // OLED black
-    out property <color> bg-surface:   #151517;   // Panel surface
-    out property <color> bg-elevated:  #1e1e22;   // Elevated cards / modals
-    out property <color> bg-hover:     #26262c;   // Item hover
-    out property <color> bg-selected:  #2f2d4e;   // Item selected (rich indigo tint)
+export struct SearchResultData {
+    name: string,
+    path: string,
+    is-dir: bool,
+}
 
-    // Text
-    out property <color> text-primary:   #f2f2f2;
-    out property <color> text-secondary: #9e9ea6;
-    out property <color> text-dim:       #5e5e66;
+export struct ArchiveEntryData {
+    name: string,
+    size: string,
+    is-dir: bool,
+}
 
-    // Accent
-    out property <color> accent:         #7c6af0;  // Purple-violet accent
-    out property <color> accent-dim:     #352e64;
-    out property <color> accent-hover:   #9282f5;
+// ── Theme & Layout Tokens ───────────────────────────────────────────────────
+export global Theme {
+    in-out property <string> theme-id: "obsidian";
+    in-out property <string> density: "comfortable";
+    in-out property <bool> show-permissions: true;
+    in-out property <bool> show-git: true;
+    in-out property <bool> show-hidden: false;
+    in-out property <bool> show-status-bar: true;
+    in-out property <bool> show-sidebar: true;
+    in-out property <bool> show-preview: true;
+    in-out property <bool> folders-first: true;
+    in-out property <bool> single-click-open: false;
+    in-out property <bool> confirm-delete: true;
+    in-out property <float> zoom-scale: 1.0;
 
-    // Semantic Colors
-    out property <color> danger:         #f06161;
-    out property <color> warning:        #f0d261;
-    out property <color> success:        #61f070;
+    out property <bool> is-light: theme-id == "light";
 
-    // File category colors
-    out property <color> cat-code:       #61d2f0;  // Cyan
-    out property <color> cat-document:   #f0d261;  // Amber
-    out property <color> cat-image:      #c061f0;  // Violet
-    out property <color> cat-video:      #a061f0;  // Purple
-    out property <color> cat-audio:      #61f0b4;  // Mint
-    out property <color> cat-archive:    #f0a061;  // Orange
-    out property <color> cat-executable: #61f070;  // Emerald
-    out property <color> cat-data:       #f07e61;  // Coral
-    out property <color> cat-dir:        #f0f0f0;  // White
-    out property <color> cat-unknown:    #707070;  // Grey
+    out property <color> bg-base:
+        theme-id == "light"      ? #f6f8fa :
+        theme-id == "catppuccin" ? #11111b :
+        theme-id == "nord"       ? #242933 :
+        theme-id == "gruvbox"    ? #1d2021 : #0e1015;
 
-    // Git status colors
-    out property <color> git-untracked: #61f070;   // Green
-    out property <color> git-modified:  #f0d261;   // Yellow
-    out property <color> git-staged:    #61d2f0;   // Cyan
-    out property <color> git-conflict:  #f06161;   // Red
+    out property <color> bg-surface:
+        theme-id == "light"      ? #ffffff :
+        theme-id == "catppuccin" ? #181825 :
+        theme-id == "nord"       ? #2e3440 :
+        theme-id == "gruvbox"    ? #282828 : #14171f;
 
-    // Borders
-    out property <color> border:        #232328;
-    out property <color> border-focus:  #7c6af0;
+    out property <color> bg-elevated:
+        theme-id == "light"      ? #f0f3f7 :
+        theme-id == "catppuccin" ? #1e1e2e :
+        theme-id == "nord"       ? #3b4252 :
+        theme-id == "gruvbox"    ? #32302f : #1b1f2a;
 
-    // Sizes
-    out property <length> sidebar-width: 216px;
-    out property <length> toolbar-height: 42px;
-    out property <length> row-height: 30px;
-    out property <length> radius: 6px;
+    out property <color> bg-hover:
+        theme-id == "light"      ? #e5eaf1 :
+        theme-id == "catppuccin" ? #2a2b3d :
+        theme-id == "nord"       ? #434c5e :
+        theme-id == "gruvbox"    ? #3c3836 : #232836;
+
+    out property <color> bg-selected:
+        theme-id == "light"      ? #dbeafe :
+        theme-id == "catppuccin" ? #2b3556 :
+        theme-id == "nord"       ? #3f4f66 :
+        theme-id == "gruvbox"    ? #453a2a : #22304a;
+
+    out property <color> text-primary:
+        theme-id == "light"      ? #0f172a :
+        theme-id == "catppuccin" ? #cdd6f4 :
+        theme-id == "nord"       ? #eceff4 :
+        theme-id == "gruvbox"    ? #ebdbb2 : #e6edf3;
+
+    out property <color> text-secondary:
+        theme-id == "light"      ? #475569 :
+        theme-id == "catppuccin" ? #a6adc8 :
+        theme-id == "nord"       ? #d8dee9 :
+        theme-id == "gruvbox"    ? #bdae93 : #9ca3af;
+
+    out property <color> text-dim:
+        theme-id == "light"      ? #94a3b8 :
+        theme-id == "catppuccin" ? #6c7086 :
+        theme-id == "nord"       ? #7b88a1 :
+        theme-id == "gruvbox"    ? #928374 : #6b7280;
+
+    out property <color> accent:
+        theme-id == "light"      ? #2563eb :
+        theme-id == "catppuccin" ? #89b4fa :
+        theme-id == "nord"       ? #88c0d0 :
+        theme-id == "gruvbox"    ? #fe8019 : #60a5fa;
+
+    out property <color> accent-dim:
+        theme-id == "light"      ? #dbeafe :
+        theme-id == "catppuccin" ? #253352 :
+        theme-id == "nord"       ? #354759 :
+        theme-id == "gruvbox"    ? #422b18 : #1e2d47;
+
+    out property <color> accent-hover:
+        theme-id == "light"      ? #1d4ed8 :
+        theme-id == "catppuccin" ? #b4befe :
+        theme-id == "nord"       ? #8fbcbb :
+        theme-id == "gruvbox"    ? #fabd2f : #93c5fd;
+
+    out property <color> danger:
+        theme-id == "light"      ? #dc2626 :
+        theme-id == "catppuccin" ? #f38ba8 :
+        theme-id == "nord"       ? #bf616a :
+        theme-id == "gruvbox"    ? #fb4934 : #f87171;
+
+    out property <color> danger-bg:
+        theme-id == "light"      ? #fee2e2 :
+        theme-id == "catppuccin" ? #3b202b :
+        theme-id == "nord"       ? #40262b :
+        theme-id == "gruvbox"    ? #3f1d1d : #3b1c20;
+
+    out property <color> border:
+        theme-id == "light"      ? #e2e8f0 :
+        theme-id == "catppuccin" ? #313244 :
+        theme-id == "nord"       ? #434c5e :
+        theme-id == "gruvbox"    ? #3c3836 : #222733;
+
+    out property <color> border-focus: accent;
+
+    // Spacing & Sizes
+    out property <length> sidebar-width: 244px;
+    out property <length> toolbar-height: 50px;
+    out property <length> row-height:
+        (density == "compact"  ? 28px :
+        density == "spacious" ? 44px : 36px) * zoom-scale;
+    out property <length> radius: 8px;
+}
+
+// ── Crisp Vector Icon Component (24x24 viewbox) ────────────────────────────
+component Icon inherits Rectangle {
+    in property <string> name: "file";
+    in property <color> icon-color: Theme.text-secondary;
+    in property <length> size: 16px;
+
+    width: size;
+    height: size;
+    background: transparent;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.icon-color;
+        stroke-width: 1.8px;
+        fill: transparent;
+        commands:
+            name == "arrow-left"  ? "M19 12H5 M12 19l-7-7 7-7" :
+            name == "arrow-right" ? "M5 12h14 M12 5l7 7-7 7" :
+            name == "arrow-up"    ? "M12 19V5 M5 12l7-7 7 7" :
+            name == "arrow-down"  ? "M12 5v14 M5 12l7 7 7-7" :
+            name == "shield"      ? "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" :
+            name == "refresh"     ? "M21 12a9 9 0 1 1-2.64-6.36 M21 3v6h-6" :
+            name == "folder"      ? "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" :
+            name == "folder-plus" ? "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M12 11v6 M9 14h6" :
+            name == "file"        ? "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6" :
+            name == "file-plus"   ? "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6 M12 18v-6 M9 15h6" :
+            name == "code"        ? "M16 18l6-6-6-6 M8 6l-6 6 6 6" :
+            name == "document"    ? "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8" :
+            name == "image"       ? "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z M21 15l-5-5L5 21" :
+            name == "video"       ? "M2 6a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z M17 10l5-3v10l-5-3Z" :
+            name == "audio"       ? "M9 18V5l12-2v13 M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" :
+            name == "archive"     ? "M21 8v13H3V8 M1 3h22v5H1Z M10 12h4" :
+            name == "executable"  ? "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" :
+            name == "data"        ? "M12 2C6.48 2 3 3.34 3 5v14c0 1.66 3.48 3 9 3s9-1.34 9-3V5c0-1.66-3.48-3-9-3Z M3 5c0 1.66 3.48 3 9 3s9-1.34 9-3 M3 12c0 1.66 3.48 3 9 3s9-1.34 9-3" :
+            name == "symlink"     ? "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" :
+            name == "home"        ? "M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z" :
+            name == "desktop"     ? "M2 4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z M8 21h8 M12 17v4" :
+            name == "download"    ? "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3" :
+            name == "drive"       ? "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z M4 14h16 M8 17h.01 M12 17h.01" :
+            name == "trash"       ? "M3 6h18 M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2 M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" :
+            name == "terminal"    ? "M4 17l6-6-6-6 M12 19h8" :
+            name == "eye"         ? "M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" :
+            name == "eye-off"     ? "M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94 M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19 M1 1l22 22" :
+            name == "settings"    ? "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" :
+            name == "help"        ? "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01" :
+            name == "search"      ? "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.35-4.35" :
+            name == "close"       ? "M18 6L6 18 M6 6l12 12" :
+            name == "pin"         ? "M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z" :
+            name == "copy"        ? "M8 8h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" :
+            name == "cut"         ? "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M20 4L8.12 15.88 M14.47 14.48L20 20 M8.12 8.12L12 12" :
+            name == "paste"       ? "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M8 2h8v4H8Z" :
+            name == "rename"      ? "M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" :
+            name == "info"        ? "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 16v-4 M12 8h.01" :
+            name == "git"         ? "M6 3v12 M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M18 9a9 9 0 0 1-9 9" :
+            name == "warning"     ? "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z M12 9v4 M12 17h.01" :
+            name == "preview"     ? "M3 4a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z M15 3v18" :
+            "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6";
+    }
 }
 
 // ── Context Menu Item ────────────────────────────────────────────────────────
 component ContextMenuItem inherits Rectangle {
-    in property <string> icon: "";
+    in property <string> icon: "file";
     in property <string> text: "";
     in property <string> shortcut: "";
     in property <bool> is-danger: false;
     callback clicked();
 
-    height: 28px;
-    background: ta.has-hover ? (is-danger ? #4a1c1c : Palette.bg-hover) : transparent;
-    border-radius: 4px;
+    height: 32px;
+    background: ta.has-hover ? (is-danger ? Theme.danger-bg : Theme.bg-hover) : transparent;
+    border-radius: 6px;
 
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 8px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
 
-        Text {
-            text: root.icon;
-            font-size: 13px;
-            vertical-alignment: center;
+        Rectangle {
+            width: 16px;
+            Icon {
+                name: root.icon;
+                size: 15px;
+                icon-color: root.is-danger ? Theme.danger : Theme.text-secondary;
+                y: (parent.height - self.height) / 2;
+            }
         }
         Text {
             text: root.text;
-            color: root.is-danger ? Palette.danger : Palette.text-primary;
-            font-size: 12px;
+            color: root.is-danger ? Theme.danger : Theme.text-primary;
+            font-size: 12.5px;
             vertical-alignment: center;
             horizontal-stretch: 1;
         }
-        Text {
+        if root.shortcut != "" : Text {
             text: root.shortcut;
-            color: Palette.text-dim;
-            font-size: 10px;
+            color: Theme.text-dim;
+            font-size: 10.5px;
             vertical-alignment: center;
         }
     }
@@ -118,47 +259,152 @@ component ContextMenuItem inherits Rectangle {
     }
 }
 
-// ── Reusable File Row ────────────────────────────────────────────────────────
+// ── Toolbar Button ───────────────────────────────────────────────────────────
+component ToolButton inherits Rectangle {
+    in property <string> icon: "file";
+    in property <string> label: "";
+    in property <bool> active: false;
+    callback clicked();
+
+    width: label == "" ? 34px : (btn-layout.preferred-width + 16px);
+    height: 34px;
+    background: active ? Theme.accent-dim : (ta.has-hover ? Theme.bg-hover : transparent);
+    border-radius: Theme.radius;
+    border-width: active ? 1px : 0px;
+    border-color: Theme.accent;
+
+    btn-layout := HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        padding-left: label == "" ? 0px : 8px;
+        padding-right: label == "" ? 0px : 8px;
+
+        Icon {
+            name: root.icon;
+            size: 16px;
+            icon-color: root.active ? Theme.accent : Theme.text-secondary;
+            y: (parent.height - self.height) / 2;
+        }
+
+        if label != "" : Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: 500;
+            color: root.active ? Theme.accent : Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        width: 100%;
+        height: 100%;
+        clicked => { root.clicked(); }
+    }
+}
+
+// ── Minimal CheckBox (Precision 1px-bordered square) ─────────────────────────
+component CheckBox inherits Rectangle {
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: checked ? Theme.accent : Theme.bg-surface;
+    border-width: 1px;
+    border-color: checked ? Theme.accent : Theme.border;
+
+    if checked : Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: #ffffff;
+        stroke-width: 2.6px;
+        fill: transparent;
+        commands: "M5 13l4 4L19 7";
+    }
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+// ── Reusable File Row (with Drag & Drop) ─────────────────────────────────────
 component FileRow inherits Rectangle {
+    in property <int>     index;
     in property <string>  name;
-    in property <string>  icon: "📄";
+    in property <string>  icon: "file";
     in property <string>  size;
     in property <string>  modified;
     in property <string>  permissions;
     in property <string>  git-label;
-    in property <color>   name-color: Palette.text-primary;
-    in property <color>   git-color:  Palette.text-dim;
+    in property <color>   name-color: Theme.text-primary;
+    in property <color>   git-color:  Theme.text-dim;
     in property <bool>    selected: false;
     in property <bool>    is-dir: false;
-    callback clicked();
+    in property <bool>    has-custom-color: false;
+    in property <bool>    has-thumbnail: false;
+    in property <image>   thumbnail;
+    in property <bool>    is-drop-target: false;
+
+    in-out property <bool> last-was-left: false;
+    callback clicked(bool, bool); // (ctrl, shift)
     callback double-clicked();
     callback context-menu(length, length);
+    callback drag-started(int, length, length);
+    callback drag-moved(length, length);
+    callback drag-ended(length, length);
 
-    height: Palette.row-height;
-    background: selected ? (ta.has-hover ? Palette.bg-selected.brighter(0.15) : Palette.bg-selected) : (ta.has-hover ? Palette.bg-hover : transparent);
-    border-radius: Palette.radius;
+    height: Theme.row-height;
+    background: is-drop-target ? Theme.accent-dim :
+                selected ? (ta.has-hover ? Theme.bg-selected.brighter(0.08) : Theme.bg-selected) :
+                (ta.has-hover ? Theme.bg-hover : transparent);
+    border-radius: Theme.radius;
+    border-width: is-drop-target ? 1px : 0px;
+    border-color: Theme.accent;
 
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 0px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
 
-        // Icon
+        // Icon or Thumbnail
         Rectangle {
-            width: 26px;
-            Text {
-                text: icon;
-                font-size: 13px;
-                vertical-alignment: center;
-                horizontal-alignment: center;
+            width: 24px * Theme.zoom-scale;
+            if !root.has-thumbnail : Icon {
+                name: root.icon;
+                size: 16px * Theme.zoom-scale;
+                icon-color: root.is-dir ? (root.has-custom-color ? root.name-color : Theme.accent) : (Theme.is-light ? Theme.text-secondary : root.name-color);
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+            if root.has-thumbnail : Rectangle {
+                width: 22px * Theme.zoom-scale;
+                height: 22px * Theme.zoom-scale;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                clip: true;
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: root.thumbnail;
+                    image-fit: cover;
+                }
             }
         }
 
         // Name
         Text {
             text: name;
-            color: name-color;
-            font-size: 13px;
+            color: root.is-dir ? Theme.text-primary : (Theme.is-light ? Theme.text-primary : root.name-color);
+            font-size: 13.5px * Theme.zoom-scale;
             font-weight: is-dir ? 600 : 400;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -166,24 +412,32 @@ component FileRow inherits Rectangle {
         }
 
         // Git badge
-        Rectangle {
-            width: 45px;
-            Text {
-                text: git-label;
-                color: git-color;
-                font-size: 11px;
-                font-weight: 700;
-                vertical-alignment: center;
-                horizontal-alignment: center;
+        if Theme.show-git : Rectangle {
+            width: 44px;
+            if git-label != "" : Rectangle {
+                width: 22px;
+                height: 20px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                background: Theme.bg-elevated;
+                Text {
+                    text: git-label;
+                    color: git-color;
+                    font-size: 11px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
             }
         }
 
         // Size
         Rectangle {
-            width: 75px;
+            width: 80px;
             Text {
                 text: size;
-                color: Palette.text-secondary;
+                color: Theme.text-secondary;
                 font-size: 12px;
                 vertical-alignment: center;
                 horizontal-alignment: right;
@@ -192,10 +446,10 @@ component FileRow inherits Rectangle {
 
         // Modified
         Rectangle {
-            width: 120px;
+            width: 130px;
             Text {
                 text: modified;
-                color: Palette.text-secondary;
+                color: Theme.text-secondary;
                 font-size: 12px;
                 vertical-alignment: center;
                 horizontal-alignment: right;
@@ -203,11 +457,11 @@ component FileRow inherits Rectangle {
         }
 
         // Permissions
-        Rectangle {
-            width: 85px;
+        if Theme.show-permissions : Rectangle {
+            width: 92px;
             Text {
                 text: permissions;
-                color: Palette.text-dim;
+                color: Theme.text-dim;
                 font-family: "monospace";
                 font-size: 11px;
                 vertical-alignment: center;
@@ -219,40 +473,62 @@ component FileRow inherits Rectangle {
     ta := TouchArea {
         width: 100%;
         height: 100%;
-        clicked => { root.clicked(); }
-        double-clicked => { root.double-clicked(); }
-        pointer-event(pe) => {
-            if pe.button == PointerEventButton.right && pe.kind == PointerEventKind.down {
-                root.clicked();
-                root.context-menu(self.mouse-x, self.mouse-y);
+        property <bool> pressed-left: false;
+        property <length> press-x: 0px;
+        property <length> press-y: 0px;
+        property <bool> drag-active: false;
+
+        scroll-event(ev) => {
+            if ev.modifiers.control {
+                if ev.delta-y > 0px {
+                    Theme.zoom-scale = min(1.8, Theme.zoom-scale + 0.1);
+                } else if ev.delta-y < 0px {
+                    Theme.zoom-scale = max(0.75, Theme.zoom-scale - 0.1);
+                }
+                return accept;
+            }
+            return reject;
+        }
+
+        double-clicked => {
+            if root.last-was-left {
+                root.double-clicked();
             }
         }
-    }
-}
-
-// ── Toolbar Button ───────────────────────────────────────────────────────────
-component ToolButton inherits Rectangle {
-    in property <string> text: "";
-    in property <bool> active: false;
-    callback clicked();
-
-    width: 28px;
-    height: 28px;
-    background: active ? Palette.accent-dim : (ta.has-hover ? Palette.bg-hover : transparent);
-    border-radius: Palette.radius;
-
-    Text {
-        text: root.text;
-        font-size: 13px;
-        color: root.active ? Palette.accent : Palette.text-secondary;
-        vertical-alignment: center;
-        horizontal-alignment: center;
-    }
-
-    ta := TouchArea {
-        width: 100%;
-        height: 100%;
-        clicked => { root.clicked(); }
+        pointer-event(pe) => {
+            if pe.button == PointerEventButton.right && pe.kind == PointerEventKind.down {
+                root.last-was-left = false;
+                root.context-menu(self.mouse-x, self.mouse-y);
+            } else if pe.button == PointerEventButton.left && pe.kind == PointerEventKind.down {
+                root.last-was-left = true;
+                pressed-left = true;
+                drag-active = false;
+                press-x = self.mouse-x;
+                press-y = self.mouse-y;
+            } else if pe.button == PointerEventButton.left && pe.kind == PointerEventKind.up {
+                if drag-active {
+                    root.drag-ended(self.mouse-x, self.mouse-y);
+                } else {
+                    root.clicked(pe.modifiers.control, pe.modifiers.shift);
+                }
+                pressed-left = false;
+                drag-active = false;
+            } else if pe.kind == PointerEventKind.up {
+                pressed-left = false;
+                drag-active = false;
+            }
+        }
+        moved => {
+            if pressed-left {
+                if !drag-active && (abs(self.mouse-x - press-x) > 8px || abs(self.mouse-y - press-y) > 8px) {
+                    drag-active = true;
+                    root.drag-started(root.index, self.mouse-x, self.mouse-y);
+                }
+                if drag-active {
+                    root.drag-moved(self.mouse-x, self.mouse-y);
+                }
+            }
+        }
     }
 }
 
@@ -271,36 +547,42 @@ component Toolbar inherits Rectangle {
     callback paste-clipboard();
     callback open-terminal();
     callback refresh();
+    callback toggle-preview();
+    callback open-global-search();
+    callback open-settings();
     callback show-help();
     public function focus-path() { path-input.focus(); path-input.select-all(); }
     public function has-path-focus() -> bool { return path-input.has-focus; }
 
-    height: Palette.toolbar-height;
-    background: Palette.bg-surface;
+    height: Theme.toolbar-height;
+    background: Theme.bg-surface;
 
     HorizontalLayout {
-        padding: 6px;
-        spacing: 4px;
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 6px;
 
         // Navigation controls
-        ToolButton { text: "◀"; clicked => { root.go-back(); } }
-        ToolButton { text: "▶"; clicked => { root.go-forward(); } }
-        ToolButton { text: "↑"; clicked => { root.go-up(); } }
+        ToolButton { icon: "arrow-left"; clicked => { root.go-back(); } }
+        ToolButton { icon: "arrow-right"; clicked => { root.go-forward(); } }
+        ToolButton { icon: "arrow-up"; clicked => { root.go-up(); } }
 
         // Path address input
         Rectangle {
             horizontal-stretch: 1;
-            height: 28px;
-            background: Palette.bg-elevated;
-            border-radius: Palette.radius;
+            height: 34px;
+            background: Theme.bg-elevated;
+            border-radius: Theme.radius;
             border-width: 1px;
-            border-color: path-input.has-focus ? Palette.border-focus : Palette.border;
+            border-color: path-input.has-focus ? Theme.border-focus : Theme.border;
 
             path-input := TextInput {
-                x: 8px; y: 0;
-                width: parent.width - 16px;
+                x: 12px; y: 0;
+                width: parent.width - 24px;
                 height: parent.height;
-                color: Palette.text-primary;
+                color: Theme.text-primary;
                 font-size: 13px;
                 vertical-alignment: center;
                 accepted => { root.navigate-to(self.text); }
@@ -309,82 +591,275 @@ component Toolbar inherits Rectangle {
 
         // Git branch badge
         if git-branch != "" : Rectangle {
-            height: 28px;
-            width: git-branch-label.preferred-width + 20px;
-            background: Palette.accent-dim;
-            border-radius: Palette.radius;
-            git-branch-label := Text {
+            height: 34px;
+            width: git-row.preferred-width + 20px;
+            background: Theme.accent-dim;
+            border-radius: Theme.radius;
+            git-row := HorizontalLayout {
                 x: 10px;
-                text: "⎇ " + git-branch;
-                color: Palette.accent;
-                font-size: 12px;
-                vertical-alignment: center;
+                spacing: 6px;
+                Icon {
+                    name: "git";
+                    size: 14px;
+                    icon-color: Theme.accent;
+                    y: (parent.height - self.height) / 2;
+                }
+                Text {
+                    text: git-branch;
+                    color: Theme.accent;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
             }
         }
 
+        // Divider
+        Rectangle { width: 1px; height: 22px; y: 6px; background: Theme.border; }
+
         // Action Buttons
-        ToolButton { text: "📁+"; clicked => { root.open-create-folder-dialog(); } }
-        ToolButton { text: "📄+"; clicked => { root.open-create-file-dialog(); } }
+        ToolButton { icon: "folder-plus"; label: "New"; clicked => { root.open-create-folder-dialog(); } }
+        ToolButton { icon: "file-plus"; clicked => { root.open-create-file-dialog(); } }
         if has-clipboard : ToolButton {
-            text: "📥";
+            icon: "paste";
+            label: "Paste";
             active: true;
             clicked => { root.paste-clipboard(); }
         }
-        ToolButton { text: "👁"; clicked => { root.toggle-hidden(); } }
-        ToolButton { text: "🔄"; clicked => { root.refresh(); } }
-        ToolButton { text: "💻"; clicked => { root.open-terminal(); } }
-        ToolButton { text: "❓"; clicked => { root.show-help(); } }
+        ToolButton {
+            icon: Theme.show-hidden ? "eye" : "eye-off";
+            active: Theme.show-hidden;
+            clicked => { root.toggle-hidden(); }
+        }
+        ToolButton { icon: "refresh"; clicked => { root.refresh(); } }
+        ToolButton { icon: "search"; label: "Find"; clicked => { root.open-global-search(); } }
+        ToolButton { icon: "preview"; active: Theme.show-preview; clicked => { root.toggle-preview(); } }
+        ToolButton { icon: "terminal"; clicked => { root.open-terminal(); } }
+        ToolButton { icon: "settings"; clicked => { root.open-settings(); } }
+        ToolButton { icon: "help"; clicked => { root.show-help(); } }
     }
 }
 
 // ── Sidebar ──────────────────────────────────────────────────────────────────
 component Sidebar inherits Rectangle {
+    in property <[PlaceData]> pinned: [];
     in property <[PlaceData]> places: [];
     in property <string> active-path: "";
+    in property <bool> drag-pin-highlight: false;
     callback navigate-to(string);
+    callback pin-current();
+    callback unpin-path(string);
+    callback place-context-menu(string, string, bool, length, length);
     callback filter-changed(string);
     callback activate-first();
     public function focus-filter() { filter-input.focus(); filter-input.select-all(); }
     public function has-filter-focus() -> bool { return filter-input.has-focus; }
     public function clear-filter() { filter-input.text = ""; root.filter-changed(""); }
 
-    width: Palette.sidebar-width;
-    background: Palette.bg-surface;
+    width: Theme.sidebar-width;
+    background: Theme.bg-surface;
 
     VerticalLayout {
-        padding: 8px;
-        spacing: 2px;
+        padding: 12px;
+        spacing: 6px;
 
+        // Filter search at top for quick access
+        Rectangle {
+            height: 34px;
+            background: Theme.bg-elevated;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: filter-input.has-focus ? Theme.border-focus : Theme.border;
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 8px;
+                spacing: 8px;
+
+                Icon {
+                    name: "search";
+                    size: 14px;
+                    icon-color: Theme.text-dim;
+                    y: (parent.height - self.height) / 2;
+                }
+
+                filter-input := TextInput {
+                    horizontal-stretch: 1;
+                    height: parent.height;
+                    color: Theme.text-primary;
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                    edited => { root.filter-changed(self.text); }
+                    accepted => { root.activate-first(); }
+                }
+
+                if filter-input.text != "" : Rectangle {
+                    width: 20px;
+                    height: 20px;
+                    y: (parent.height - self.height) / 2;
+                    background: clr-ta.has-hover ? Theme.bg-hover : transparent;
+                    border-radius: 10px;
+                    Icon {
+                        name: "close";
+                        size: 12px;
+                        icon-color: Theme.text-dim;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    clr-ta := TouchArea {
+                        width: 100%; height: 100%;
+                        clicked => {
+                            filter-input.text = "";
+                            root.filter-changed("");
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Pinned Folders Section (Drag & Drop target!) ────────────────────
+        Rectangle {
+            height: pinned-box.preferred-height + 12px;
+            background: drag-pin-highlight ? Theme.accent-dim : Theme.bg-elevated;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: drag-pin-highlight ? Theme.accent : Theme.border;
+
+            pinned-box := VerticalLayout {
+                padding: 8px;
+                spacing: 3px;
+
+                HorizontalLayout {
+                    height: 22px;
+                    Text {
+                        text: "PINNED";
+                        color: drag-pin-highlight ? Theme.accent : Theme.text-dim;
+                        font-size: 10px;
+                        font-weight: 700;
+                        letter-spacing: 1.4px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        width: 56px;
+                        height: 20px;
+                        background: pin-cur-ta.has-hover ? Theme.bg-hover : transparent;
+                        border-radius: 4px;
+                        Text {
+                            text: "+ Pin";
+                            color: Theme.accent;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-alignment: center;
+                        }
+                        pin-cur-ta := TouchArea {
+                            width: 100%; height: 100%;
+                            clicked => { root.pin-current(); }
+                        }
+                    }
+                }
+
+                if pinned.length == 0 : Text {
+                    text: drag-pin-highlight ? "Drop folder here to pin" : "Drag a folder here or click + Pin";
+                    color: drag-pin-highlight ? Theme.accent : Theme.text-dim;
+                    font-size: 11px;
+                    height: 24px;
+                    vertical-alignment: center;
+                }
+
+                for p in pinned : Rectangle {
+                    height: 30px;
+                    background: p.path == root.active-path ? Theme.bg-selected : (p-ta.has-hover ? Theme.bg-hover : transparent);
+                    border-radius: 6px;
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 6px;
+                        spacing: 8px;
+
+                        Icon {
+                            name: "pin";
+                            size: 14px;
+                            icon-color: p.path == root.active-path ? Theme.accent : Theme.text-secondary;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        Text {
+                            text: p.name;
+                            color: p.path == root.active-path ? Theme.accent : Theme.text-primary;
+                            font-size: 12.5px;
+                            font-weight: p.path == root.active-path ? 600 : 400;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        Rectangle {
+                            width: 20px;
+                            height: 20px;
+                            y: (parent.height - self.height) / 2;
+                            background: unpin-ta.has-hover ? Theme.danger-bg : transparent;
+                            border-radius: 4px;
+                            Icon {
+                                name: "close";
+                                size: 11px;
+                                icon-color: unpin-ta.has-hover ? Theme.danger : Theme.text-dim;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            unpin-ta := TouchArea {
+                                width: 100%; height: 100%;
+                                clicked => { root.unpin-path(p.path); }
+                            }
+                        }
+                    }
+
+                    p-ta := TouchArea {
+                        x: 0; y: 0;
+                        width: parent.width - 28px;
+                        height: 100%;
+                        clicked => { root.navigate-to(p.path); }
+                        pointer-event(pe) => {
+                            if pe.button == PointerEventButton.right && pe.kind == PointerEventKind.down {
+                                root.place-context-menu(p.name, p.path, true, self.mouse-x + 16px, self.mouse-y + 120px);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Places & Drives ─────────────────────────────────────────────────
         Text {
             text: "PLACES & DRIVES";
-            color: Palette.text-dim;
+            color: Theme.text-dim;
             font-size: 10px;
             font-weight: 700;
-            letter-spacing: 1.5px;
-            height: 22px;
+            letter-spacing: 1.4px;
+            height: 24px;
             vertical-alignment: center;
         }
 
         for place in places : Rectangle {
-            height: 28px;
-            background: place.path == root.active-path ? Palette.bg-selected : (place-ta.has-hover ? Palette.bg-hover : transparent);
-            border-radius: Palette.radius;
+            height: 30px;
+            background: place.path == root.active-path ? Theme.bg-selected : (place-ta.has-hover ? Theme.bg-hover : transparent);
+            border-radius: 6px;
 
             HorizontalLayout {
                 padding-left: 8px;
                 padding-right: 8px;
-                spacing: 8px;
+                spacing: 10px;
 
-                Text {
-                    text: place.icon;
-                    font-size: 13px;
-                    vertical-alignment: center;
+                Icon {
+                    name: place.icon;
+                    size: 15px;
+                    icon-color: place.path == root.active-path ? Theme.accent : Theme.text-secondary;
+                    y: (parent.height - self.height) / 2;
                 }
                 Text {
                     text: place.name;
-                    color: place.path == root.active-path ? Palette.accent : Palette.text-secondary;
-                    font-size: 12px;
-                    font-weight: place.path == root.active-path ? 700 : 400;
+                    color: place.path == root.active-path ? Theme.accent : Theme.text-secondary;
+                    font-size: 12.5px;
+                    font-weight: place.path == root.active-path ? 600 : 400;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                     overflow: elide;
@@ -395,60 +870,9 @@ component Sidebar inherits Rectangle {
                 width: 100%;
                 height: 100%;
                 clicked => { root.navigate-to(place.path); }
-            }
-        }
-
-        Rectangle { height: 1px; background: Palette.border; }
-
-        Text {
-            text: "SEARCH / FILTER";
-            color: Palette.text-dim;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            height: 22px;
-            vertical-alignment: center;
-        }
-
-        Rectangle {
-            height: 30px;
-            background: Palette.bg-elevated;
-            border-radius: Palette.radius;
-            border-width: 1px;
-            border-color: filter-input.has-focus ? Palette.border-focus : Palette.border;
-
-            HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 6px;
-
-                filter-input := TextInput {
-                    horizontal-stretch: 1;
-                    height: parent.height;
-                    color: Palette.text-primary;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    edited => { root.filter-changed(self.text); }
-                    accepted => { root.activate-first(); }
-                }
-
-                if filter-input.text != "" : Rectangle {
-                    width: 18px;
-                    height: 18px;
-                    background: clr-ta.has-hover ? Palette.bg-hover : transparent;
-                    border-radius: 9px;
-                    Text {
-                        text: "✕";
-                        font-size: 10px;
-                        color: Palette.text-dim;
-                        vertical-alignment: center;
-                        horizontal-alignment: center;
-                    }
-                    clr-ta := TouchArea {
-                        width: 100%; height: 100%;
-                        clicked => {
-                            filter-input.text = "";
-                            root.filter-changed("");
-                        }
+                pointer-event(pe) => {
+                    if pe.button == PointerEventButton.right && pe.kind == PointerEventKind.down {
+                        root.place-context-menu(place.name, place.path, false, self.mouse-x + 16px, self.mouse-y + 220px);
                     }
                 }
             }
@@ -464,32 +888,33 @@ component StatusBar inherits Rectangle {
     in property <string> selected-info: "";
     in property <string> disk-info: "";
 
-    height: 24px;
-    background: Palette.bg-surface;
+    height: 28px;
+    background: Theme.bg-surface;
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
         spacing: 16px;
 
         Text {
             text: item-count;
-            color: Palette.text-secondary;
-            font-size: 11px;
+            color: Theme.text-secondary;
+            font-size: 11.5px;
             vertical-alignment: center;
         }
         Rectangle { horizontal-stretch: 1; }
         Text {
             text: selected-info;
-            color: Palette.accent;
-            font-size: 11px;
+            color: Theme.accent;
+            font-size: 11.5px;
+            font-weight: 500;
             vertical-alignment: center;
         }
         Rectangle { horizontal-stretch: 1; }
         Text {
             text: disk-info;
-            color: Palette.text-dim;
-            font-size: 11px;
+            color: Theme.text-dim;
+            font-size: 11.5px;
             vertical-alignment: center;
         }
     }
@@ -498,11 +923,11 @@ component StatusBar inherits Rectangle {
 // ── Main Window ──────────────────────────────────────────────────────────────
 export component MainWindow inherits Window {
     title: "Vega";
-    background: Palette.bg-base;
-    preferred-width: 1280px;
-    preferred-height: 800px;
-    min-width: 800px;
-    min-height: 500px;
+    background: Theme.bg-base;
+    preferred-width: 1320px;
+    preferred-height: 820px;
+    min-width: 860px;
+    min-height: 540px;
 
     // ── Exposed properties ──────────────────────────────────────────────────
     in-out property <string> current-path: "/home";
@@ -517,8 +942,37 @@ export component MainWindow inherits Window {
     in property <string> sort-direction: "asc";
     in property <bool> is-selected-archive: false;
     in property <bool> has-clipboard: false;
+    in property <[PlaceData]> pinned: [];
     in property <[PlaceData]> places: [];
     in property <[EntryData]> entries: [];
+
+    // ── Preview Pane State ──────────────────────────────────────────────────
+    in property <string> preview-title: "No selection";
+    in property <string> preview-kind: "";
+    in property <string> preview-meta: "";
+    in property <string> preview-text: "";
+    in property <bool>   preview-has-image: false;
+    in property <image>  preview-image;
+
+    // ── Settings properties ─────────────────────────────────────────────────
+    in-out property <bool> settings-visible: false;
+    in-out property <string> settings-terminal: "kitty";
+    in-out property <string> settings-editor: "nvim";
+    in-out property <string> settings-default-dir: "";
+    in-out property <bool> confirm-delete-visible: false;
+    in-out property <bool> win-last-was-left: false;
+
+    // ── System-Wide Fuzzy Search State ──────────────────────────────────────
+    in-out property <bool> global-search-visible: false;
+    in-out property <string> global-search-query: "";
+    in property <string> global-search-status: "Type to search across Home & mounted drives";
+    in property <[SearchResultData]> global-search-results: [];
+
+    // ── Archive Viewer / Extractor State ────────────────────────────────────
+    in-out property <bool> archive-visible: false;
+    in property <string> archive-name: "";
+    in property <string> archive-status: "";
+    in property <[ArchiveEntryData]> archive-entries: [];
 
     // ── Dialog properties ───────────────────────────────────────────────────
     in-out property <bool> dialog-visible: false;
@@ -541,8 +995,39 @@ export component MainWindow inherits Window {
 
     // ── Floating Context Menu State ─────────────────────────────────────────
     in-out property <bool> ctx-visible: false;
+    in-out property <bool> ctx-has-target: false;
+    in-out property <bool> ctx-is-dir: false;
     in-out property <length> ctx-x: 300px;
     in-out property <length> ctx-y: 100px;
+
+    // ── Sidebar Context Menu State ──────────────────────────────────────────
+    in-out property <bool> sb-ctx-visible: false;
+    in-out property <string> sb-ctx-name: "";
+    in-out property <string> sb-ctx-path: "";
+    in-out property <bool> sb-ctx-is-pinned: false;
+    in-out property <length> sb-ctx-x: 20px;
+    in-out property <length> sb-ctx-y: 150px;
+
+    // ── Lasso (Marquee) Selection State ─────────────────────────────────────
+    in-out property <bool> lasso-active: false;
+    in-out property <length> lasso-start-x: 0px;
+    in-out property <length> lasso-start-y: 0px;
+    in-out property <length> lasso-x: 0px;
+    in-out property <length> lasso-y: 0px;
+    in-out property <length> lasso-w: 0px;
+    in-out property <length> lasso-h: 0px;
+    in-out property <int> lasso-min-row: -1;
+    in-out property <int> lasso-max-row: -1;
+
+    // ── Drag & Drop State ───────────────────────────────────────────────────
+    in-out property <bool> drag-active: false;
+    in-out property <int> drag-source-idx: -1;
+    in-out property <string> drag-name: "";
+    in-out property <bool> drag-is-dir: false;
+    in-out property <length> drag-x: 0px;
+    in-out property <length> drag-y: 0px;
+    in-out property <int> drag-hover-row: -1;
+    in-out property <bool> drag-over-sidebar: false;
 
     // ── Callbacks ───────────────────────────────────────────────────────────
     callback navigate-to(string);
@@ -550,8 +1035,18 @@ export component MainWindow inherits Window {
     callback go-forward();
     callback go-up();
     callback toggle-hidden();
-    callback entry-clicked(int);
+    callback entry-clicked(int, bool, bool);
     callback entry-double-clicked(int);
+    callback entry-right-clicked(int);
+    callback select-all();
+    callback clear-selection();
+    callback select-range(int, int);
+    callback select-prev(bool);
+    callback select-next(bool);
+    callback select-home(bool);
+    callback select-end(bool);
+    callback toggle-current-selection();
+    callback create-symlink(string);
     callback filter-changed(string);
     callback create-folder(string);
     callback create-file(string);
@@ -560,8 +1055,6 @@ export component MainWindow inherits Window {
     callback trash-selected();
     callback permanent-delete();
     callback refresh();
-    callback select-prev();
-    callback select-next();
     callback activate-selected();
     callback activate-first();
     callback sort-by(string);
@@ -571,17 +1064,36 @@ export component MainWindow inherits Window {
     callback duplicate-selected();
     callback copy-path();
     callback extract-archive();
+    callback extract-archive-here();
+    callback open-archive-viewer();
     callback compress-selected();
     callback show-properties();
     callback compute-checksum();
+    callback pin-current();
+    callback pin-entry(int);
+    callback pin-path(string, string);
+    callback unpin-path(string);
+    callback hide-place(string);
+    callback move-place-up(string, bool);
+    callback move-place-down(string, bool);
+    callback reset-hidden-places();
+    callback open-terminal-at(string);
+    callback open-as-root();
+    callback move-entry-to(int, int);
+    callback save-zoom(float);
+    callback set-folder-color(string);
+    callback save-preview(bool);
+    callback run-global-search(string);
+    callback open-search-result(string, bool);
+    callback save-settings(string, string, bool, bool, bool, bool, bool, bool, bool, bool, string, string, string);
 
     public function ensure-visible(idx: int) {
         if idx < 0 { return; }
-        if idx * Palette.row-height + file-list.viewport-y < 0 {
-            file-list.viewport-y = min(0px, -idx * Palette.row-height);
+        if idx * Theme.row-height + file-list.viewport-y < 0 {
+            file-list.viewport-y = min(0px, -idx * Theme.row-height);
         }
-        if (idx + 1) * Palette.row-height + file-list.viewport-y > file-list.visible-height {
-            file-list.viewport-y = min(0px, file-list.visible-height - (idx + 1) * Palette.row-height);
+        if (idx + 1) * Theme.row-height + file-list.viewport-y > file-list.visible-height {
+            file-list.viewport-y = min(0px, file-list.visible-height - (idx + 1) * Theme.row-height);
         }
     }
 
@@ -590,18 +1102,20 @@ export component MainWindow inherits Window {
 
     fs := FocusScope {
         key-pressed(event) => {
-            // 1. If any modal dialog is active, ONLY Escape closes it. DO NOT run file shortcuts!
-            if root.dialog-visible || root.props-visible || root.help-visible {
+            if root.dialog-visible || root.props-visible || root.help-visible || root.settings-visible || root.confirm-delete-visible || root.archive-visible || root.global-search-visible {
                 if event.text == Key.Escape {
                     root.dialog-visible = false;
                     root.props-visible = false;
                     root.help-visible = false;
+                    root.settings-visible = false;
+                    root.confirm-delete-visible = false;
+                    root.archive-visible = false;
+                    root.global-search-visible = false;
                     return accept;
                 }
                 return reject;
             }
 
-            // 2. If the context menu is open, Escape closes it
             if root.ctx-visible {
                 if event.text == Key.Escape {
                     root.ctx-visible = false;
@@ -609,7 +1123,6 @@ export component MainWindow inherits Window {
                 }
             }
 
-            // 3. If an input field has focus, allow it to handle all typing/navigation/backspace!
             if tb.has-path-focus() || sb.has-filter-focus() {
                 if event.text == Key.Escape {
                     fs.focus();
@@ -618,30 +1131,48 @@ export component MainWindow inherits Window {
                 return reject;
             }
 
-            if event.text == Key.UpArrow {
-                root.select-prev();
-                return accept;
-            }
-            if event.text == Key.DownArrow {
-                root.select-next();
-                return accept;
-            }
-            if event.text == Key.Return {
-                root.activate-selected();
-                return accept;
-            }
-            if event.text == Key.Backspace {
-                root.go-up();
-                return accept;
-            }
+            if event.text == Key.UpArrow { root.select-prev(event.modifiers.shift); return accept; }
+            if event.text == Key.DownArrow { root.select-next(event.modifiers.shift); return accept; }
+            if event.text == Key.Home { root.select-home(event.modifiers.shift); return accept; }
+            if event.text == Key.End { root.select-end(event.modifiers.shift); return accept; }
+            if event.text == " " { root.toggle-current-selection(); return accept; }
+            if event.text == Key.Return { root.activate-selected(); return accept; }
+            if event.text == Key.Backspace { root.go-up(); return accept; }
             if event.text == Key.Escape {
                 root.ctx-visible = false;
-                root.selected-index = -1;
-                root.selected-name = "";
+                root.sb-ctx-visible = false;
+                root.clear-selection();
+                return accept;
+            }
+            if event.modifiers.control && (event.text == "=" || event.text == "+") {
+                Theme.zoom-scale = min(1.8, Theme.zoom-scale + 0.1);
+                root.save-zoom(Theme.zoom-scale);
+                return accept;
+            }
+            if event.modifiers.control && (event.text == "-" || event.text == "_") {
+                Theme.zoom-scale = max(0.75, Theme.zoom-scale - 0.1);
+                root.save-zoom(Theme.zoom-scale);
+                return accept;
+            }
+            if event.modifiers.control && event.text == "0" {
+                Theme.zoom-scale = 1.0;
+                root.save-zoom(Theme.zoom-scale);
+                return accept;
+            }
+            if event.modifiers.control && (event.text == "a" || event.text == "A") {
+                if event.modifiers.shift {
+                    root.clear-selection();
+                } else {
+                    root.select-all();
+                }
                 return accept;
             }
             if event.text == Key.F1 || event.text == "?" {
                 root.help-visible = !root.help-visible;
+                return accept;
+            }
+            if event.modifiers.control && event.text == "," {
+                root.settings-visible = !root.settings-visible;
                 return accept;
             }
             if event.text == Key.F2 {
@@ -653,52 +1184,35 @@ export component MainWindow inherits Window {
                 }
                 return accept;
             }
-            if event.text == Key.F5 {
-                root.refresh();
+            if event.text == Key.F5 { root.refresh(); return accept; }
+            if event.modifiers.control && (event.text == "h" || event.text == "H") { root.toggle-hidden(); return accept; }
+            if event.modifiers.control && (event.text == "b" || event.text == "B") {
+                Theme.show-sidebar = !Theme.show-sidebar;
+                root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir);
                 return accept;
             }
-            if event.modifiers.control && (event.text == "h" || event.text == "H") {
-                root.toggle-hidden();
+            if event.modifiers.control && (event.text == "p" || event.text == "P") {
+                Theme.show-preview = !Theme.show-preview;
+                root.save-preview(Theme.show-preview);
                 return accept;
             }
-            if event.modifiers.control && (event.text == "r" || event.text == "R") {
-                root.refresh();
-                return accept;
-            }
+            if event.modifiers.control && (event.text == "r" || event.text == "R") { root.refresh(); return accept; }
             if event.modifiers.control && (event.text == "c" || event.text == "C") {
-                if event.modifiers.shift {
-                    root.copy-path();
-                } else {
-                    root.copy-selected();
-                }
+                if event.modifiers.shift { root.copy-path(); } else { root.copy-selected(); }
                 return accept;
             }
-            if event.modifiers.control && (event.text == "x" || event.text == "X") {
-                root.cut-selected();
-                return accept;
-            }
-            if event.modifiers.control && (event.text == "v" || event.text == "V") {
-                root.paste-clipboard();
-                return accept;
-            }
-            if event.modifiers.control && (event.text == "d" || event.text == "D") {
-                root.duplicate-selected();
-                return accept;
-            }
-            if event.modifiers.control && (event.text == "i" || event.text == "I") {
-                root.show-properties();
-                return accept;
-            }
-            if event.modifiers.control && (event.text == "t" || event.text == "T") {
-                root.open-terminal();
-                return accept;
-            }
-            if event.modifiers.control && (event.text == "l" || event.text == "L") {
-                tb.focus-path();
-                return accept;
-            }
+            if event.modifiers.control && (event.text == "x" || event.text == "X") { root.cut-selected(); return accept; }
+            if event.modifiers.control && (event.text == "v" || event.text == "V") { root.paste-clipboard(); return accept; }
+            if event.modifiers.control && (event.text == "d" || event.text == "D") { root.duplicate-selected(); return accept; }
+            if event.modifiers.control && (event.text == "i" || event.text == "I") { root.show-properties(); return accept; }
+            if event.modifiers.control && (event.text == "t" || event.text == "T") { root.open-terminal(); return accept; }
+            if event.modifiers.control && (event.text == "l" || event.text == "L") { tb.focus-path(); return accept; }
             if event.modifiers.control && (event.text == "f" || event.text == "F") {
-                sb.focus-filter();
+                if event.modifiers.shift {
+                    root.global-search-visible = true;
+                } else {
+                    sb.focus-filter();
+                }
                 return accept;
             }
             if event.modifiers.control && (event.text == "n" || event.text == "N") {
@@ -717,7 +1231,11 @@ export component MainWindow inherits Window {
             }
             if event.text == Key.Delete {
                 if event.modifiers.shift {
-                    root.permanent-delete();
+                    if Theme.confirm-delete && root.selected-index >= 0 {
+                        root.confirm-delete-visible = true;
+                    } else {
+                        root.permanent-delete();
+                    }
                 } else {
                     root.trash-selected();
                 }
@@ -730,15 +1248,11 @@ export component MainWindow inherits Window {
         VerticalLayout {
             spacing: 0px;
 
-            // Toolbar
             tb := Toolbar {
                 current-path <=> root.current-path;
                 git-branch: root.git-branch;
                 has-clipboard: root.has-clipboard;
-                navigate-to(p) => {
-                    sb.clear-filter();
-                    root.navigate-to(p);
-                }
+                navigate-to(p) => { sb.clear-filter(); root.navigate-to(p); }
                 go-back => { root.go-back(); }
                 go-forward => { root.go-forward(); }
                 go-up => { root.go-up(); }
@@ -758,175 +1272,401 @@ export component MainWindow inherits Window {
                 paste-clipboard => { root.paste-clipboard(); }
                 open-terminal => { root.open-terminal(); }
                 refresh => { root.refresh(); }
+                toggle-preview => {
+                    Theme.show-preview = !Theme.show-preview;
+                    root.save-preview(Theme.show-preview);
+                }
+                open-global-search => { root.global-search-visible = true; }
+                open-settings => { root.settings-visible = true; }
                 show-help => { root.help-visible = true; }
             }
 
-            // Main content row
+            Rectangle { height: 1px; background: Theme.border; }
+
             HorizontalLayout {
                 vertical-stretch: 1;
                 spacing: 0px;
 
-                // Sidebar on the left
                 sb := Sidebar {
+                    visible: Theme.show-sidebar;
+                    width: Theme.show-sidebar ? Theme.sidebar-width : 0px;
+                    pinned: root.pinned;
                     places: root.places;
                     active-path: root.raw-current-path;
-                    navigate-to(p) => {
-                        sb.clear-filter();
-                        root.navigate-to(p);
+                    drag-pin-highlight: root.drag-active && root.drag-is-dir && root.drag-over-sidebar;
+                    navigate-to(p) => { sb.clear-filter(); fs.focus(); root.navigate-to(p); }
+                    pin-current => { root.pin-current(); }
+                    unpin-path(p) => { root.unpin-path(p); }
+                    place-context-menu(name, path, is-pinned, mx, my) => {
+                        root.sb-ctx-name = name;
+                        root.sb-ctx-path = path;
+                        root.sb-ctx-is-pinned = is-pinned;
+                        root.sb-ctx-x = min(max(10px, mx), root.width - 230px);
+                        root.sb-ctx-y = min(max(10px, Theme.toolbar-height + my), root.height - 230px);
+                        root.sb-ctx-visible = true;
                     }
                     filter-changed(q) => { root.filter-changed(q); }
                     activate-first => { root.activate-first(); }
                 }
 
-                // Vertical divider
-                Rectangle { width: 1px; background: Palette.border; }
+                Rectangle { width: Theme.show-sidebar ? 1px : 0px; background: Theme.border; }
 
                 // Right Side: Column Headers + File List
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 0px;
 
-                    // Column header bar (aligned pixel-perfectly with FileRow!)
+                    // Column header bar
                     Rectangle {
-                        height: 26px;
-                        background: Palette.bg-surface;
-                        border-width: 0px;
+                        height: 30px;
+                        background: Theme.bg-surface;
 
                         HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            spacing: 0px;
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 8px;
 
-                            // Space for icon (matches FileRow icon width 26px)
-                            Rectangle { width: 26px; }
+                            Rectangle { width: 24px; }
 
-                            // Name column header
                             Rectangle {
                                 horizontal-stretch: 1;
                                 Text {
                                     text: root.sort-column == "name" ?
-                                        (root.sort-direction == "asc" ? "Name ▲" : "Name ▼") : "Name";
-                                    color: root.sort-column == "name" ? Palette.accent : Palette.text-dim;
+                                        (root.sort-direction == "asc" ? "Name  ↑" : "Name  ↓") : "Name";
+                                    color: root.sort-column == "name" ? Theme.accent : Theme.text-dim;
                                     font-size: 11px;
                                     font-weight: 600;
                                     vertical-alignment: center;
                                 }
-                                name-ta := TouchArea {
-                                    width: 100%; height: 100%;
-                                    clicked => { root.sort-by("name"); }
+                                TouchArea { width: 100%; height: 100%; clicked => { root.sort-by("name"); } }
+                            }
+
+                            if Theme.show-git : Rectangle {
+                                width: 44px;
+                                Text {
+                                    text: "Git"; color: Theme.text-dim;
+                                    font-size: 11px; font-weight: 600;
+                                    vertical-alignment: center; horizontal-alignment: center;
                                 }
                             }
 
-                            // Git column header
                             Rectangle {
-                                width: 45px;
-                                Text { text: "Git"; color: Palette.text-dim;
-                                    font-size: 11px; font-weight: 600;
-                                    vertical-alignment: center; horizontal-alignment: center; }
-                            }
-
-                            // Size column header
-                            Rectangle {
-                                width: 75px;
+                                width: 80px;
                                 Text {
                                     text: root.sort-column == "size" ?
-                                        (root.sort-direction == "asc" ? "Size ▲" : "Size ▼") : "Size";
-                                    color: root.sort-column == "size" ? Palette.accent : Palette.text-dim;
-                                    font-size: 11px;
-                                    font-weight: 600;
-                                    vertical-alignment: center;
-                                    horizontal-alignment: right;
+                                        (root.sort-direction == "asc" ? "Size  ↑" : "Size  ↓") : "Size";
+                                    color: root.sort-column == "size" ? Theme.accent : Theme.text-dim;
+                                    font-size: 11px; font-weight: 600;
+                                    vertical-alignment: center; horizontal-alignment: right;
                                 }
-                                size-ta := TouchArea {
-                                    width: 100%; height: 100%;
-                                    clicked => { root.sort-by("size"); }
-                                }
+                                TouchArea { width: 100%; height: 100%; clicked => { root.sort-by("size"); } }
                             }
 
-                            // Modified column header
                             Rectangle {
-                                width: 120px;
+                                width: 130px;
                                 Text {
                                     text: root.sort-column == "modified" ?
-                                        (root.sort-direction == "asc" ? "Modified ▲" : "Modified ▼") : "Modified";
-                                    color: root.sort-column == "modified" ? Palette.accent : Palette.text-dim;
-                                    font-size: 11px;
-                                    font-weight: 600;
-                                    vertical-alignment: center;
-                                    horizontal-alignment: right;
-                                }
-                                mod-ta := TouchArea {
-                                    width: 100%; height: 100%;
-                                    clicked => { root.sort-by("modified"); }
-                                }
-                            }
-
-                            // Perms column header
-                            Rectangle {
-                                width: 85px;
-                                Text { text: "Perms"; color: Palette.text-dim;
+                                        (root.sort-direction == "asc" ? "Modified  ↑" : "Modified  ↓") : "Modified";
+                                    color: root.sort-column == "modified" ? Theme.accent : Theme.text-dim;
                                     font-size: 11px; font-weight: 600;
-                                    vertical-alignment: center; horizontal-alignment: right; }
+                                    vertical-alignment: center; horizontal-alignment: right;
+                                }
+                                TouchArea { width: 100%; height: 100%; clicked => { root.sort-by("modified"); } }
+                            }
+
+                            if Theme.show-permissions : Rectangle {
+                                width: 92px;
+                                Text {
+                                    text: "Perms"; color: Theme.text-dim;
+                                    font-size: 11px; font-weight: 600;
+                                    vertical-alignment: center; horizontal-alignment: right;
+                                }
                             }
                         }
                     }
 
-                    Rectangle { height: 1px; background: Palette.border; }
+                    Rectangle { height: 1px; background: Theme.border; }
 
-                    // File list with ListView
-                    file-list := ListView {
-                        horizontal-stretch: 1;
-
-                        for entry[i] in entries : FileRow {
-                            name: entry.name;
-                            icon: entry.icon;
-                            size: entry.size;
-                            modified: entry.modified;
-                            permissions: entry.permissions;
-                            git-label: entry.git-label;
-                            name-color: entry.name-color;
-                            git-color: entry.git-color;
-                            is-dir: entry.is-dir;
-                            selected: i == root.selected-index;
-                            clicked => {
-                                root.selected-index = i;
-                                root.entry-clicked(i);
-                            }
-                            double-clicked => {
-                                root.entry-double-clicked(i);
-                            }
-                            context-menu(mx, my) => {
-                                root.ctx-x = min(max(10px, Palette.sidebar-width + mx), root.width - 230px);
-                                root.ctx-y = min(max(10px, 68px + file-list.viewport-y + self.y + my), root.height - 360px);
-                                root.ctx-visible = true;
-                            }
-                        }
-                    }
-
-                    // Empty folder state
-                    if entries.length == 0 : Rectangle {
+                    // File list container with background right-click TouchArea
+                    Rectangle {
                         vertical-stretch: 1;
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 8px;
-                            Text {
-                                text: "📂";
-                                font-size: 36px;
-                                horizontal-alignment: center;
+                        background: Theme.bg-base;
+
+                        // Background TouchArea catches right-clicks, marquee lasso drag, & Ctrl+Scroll zoom
+                        bg-ta := TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            property <bool> pressing: false;
+
+                            scroll-event(ev) => {
+                                if ev.modifiers.control {
+                                    if ev.delta-y > 0px {
+                                        Theme.zoom-scale = min(1.8, Theme.zoom-scale + 0.1);
+                                        root.save-zoom(Theme.zoom-scale);
+                                    } else if ev.delta-y < 0px {
+                                        Theme.zoom-scale = max(0.75, Theme.zoom-scale - 0.1);
+                                        root.save-zoom(Theme.zoom-scale);
+                                    }
+                                    return accept;
+                                }
+                                return reject;
                             }
-                            Text {
-                                text: "This folder is empty";
-                                color: Palette.text-dim;
-                                font-size: 13px;
-                                horizontal-alignment: center;
+
+                            clicked => {
+                                fs.focus();
+                                if !root.lasso-active {
+                                    root.clear-selection();
+                                    root.lasso-min-row = -1;
+                                    root.lasso-max-row = -1;
+                                }
+                            }
+                            pointer-event(pe) => {
+                                if pe.button == PointerEventButton.right && pe.kind == PointerEventKind.down {
+                                    fs.focus();
+                                    root.clear-selection();
+                                    root.lasso-min-row = -1;
+                                    root.lasso-max-row = -1;
+                                    root.ctx-has-target = false;
+                                    root.ctx-is-dir = false;
+                                    root.ctx-x = min(max(10px, Theme.sidebar-width + self.mouse-x), root.width - 245px);
+                                    root.ctx-y = min(max(10px, Theme.toolbar-height + 32px + self.mouse-y), root.height - 260px);
+                                    root.ctx-visible = true;
+                                } else if pe.button == PointerEventButton.left && pe.kind == PointerEventKind.down {
+                                    fs.focus();
+                                    pressing = true;
+                                    root.lasso-active = false;
+                                    root.lasso-start-x = self.mouse-x;
+                                    root.lasso-start-y = self.mouse-y;
+                                    root.lasso-min-row = -1;
+                                    root.lasso-max-row = -1;
+                                } else if pe.kind == PointerEventKind.up {
+                                    if root.lasso-active && root.lasso-max-row >= 0 {
+                                        root.select-range(root.lasso-min-row, root.lasso-max-row);
+                                    }
+                                    pressing = false;
+                                    root.lasso-active = false;
+                                    root.lasso-min-row = -1;
+                                    root.lasso-max-row = -1;
+                                }
+                            }
+                            moved => {
+                                if pressing {
+                                    if !root.lasso-active && (abs(self.mouse-x - root.lasso-start-x) > 4px || abs(self.mouse-y - root.lasso-start-y) > 4px) {
+                                        root.lasso-active = true;
+                                    }
+                                    if root.lasso-active {
+                                        root.lasso-x = min(root.lasso-start-x, self.mouse-x);
+                                        root.lasso-y = min(root.lasso-start-y, self.mouse-y);
+                                        root.lasso-w = abs(self.mouse-x - root.lasso-start-x);
+                                        root.lasso-h = abs(self.mouse-y - root.lasso-start-y);
+                                        root.lasso-min-row = max(0, floor((root.lasso-y - file-list.viewport-y) / Theme.row-height));
+                                        root.lasso-max-row = floor((root.lasso-y + root.lasso-h - file-list.viewport-y) / Theme.row-height);
+                                    }
+                                }
                             }
                         }
+
+                        file-list := ListView {
+                            width: 100%;
+                            height: 100%;
+
+                            for entry[i] in entries : FileRow {
+                                index: i;
+                                name: entry.name;
+                                icon: entry.icon;
+                                size: entry.size;
+                                modified: entry.modified;
+                                permissions: entry.permissions;
+                                git-label: entry.git-label;
+                                name-color: entry.name-color;
+                                git-color: entry.git-color;
+                                is-dir: entry.is-dir;
+                                selected: entry.selected || (root.lasso-min-row >= 0 && i >= root.lasso-min-row && i <= root.lasso-max-row);
+                                has-custom-color: entry.has-custom-color;
+                                has-thumbnail: entry.has-thumbnail;
+                                thumbnail: entry.thumbnail;
+                                is-drop-target: root.drag-active && entry.is-dir && root.drag-hover-row == i && root.drag-source-idx != i;
+                                last-was-left <=> root.win-last-was-left;
+                                clicked(ctrl, shift) => {
+                                    fs.focus();
+                                    root.lasso-min-row = -1;
+                                    root.lasso-max-row = -1;
+                                    root.entry-clicked(i, ctrl, shift);
+                                    if Theme.single-click-open && !ctrl && !shift {
+                                        root.entry-double-clicked(i);
+                                    }
+                                }
+                                double-clicked => {
+                                    root.entry-double-clicked(i);
+                                }
+                                context-menu(mx, my) => {
+                                    fs.focus();
+                                    root.entry-right-clicked(i);
+                                    root.ctx-has-target = true;
+                                    root.ctx-is-dir = entry.is-dir;
+                                    root.ctx-x = min(max(10px, Theme.sidebar-width + mx), root.width - 245px);
+                                    root.ctx-y = min(max(10px, Theme.toolbar-height + 32px + file-list.viewport-y + self.y + my), root.height - 460px);
+                                    root.ctx-visible = true;
+                                }
+                                drag-started(idx, mx, my) => {
+                                    root.drag-active = true;
+                                    root.drag-source-idx = idx;
+                                    root.drag-name = entry.name;
+                                    root.drag-is-dir = entry.is-dir;
+                                    root.drag-x = Theme.sidebar-width + mx;
+                                    root.drag-y = Theme.toolbar-height + 32px + file-list.viewport-y + self.y + my;
+                                    root.drag-over-sidebar = false;
+                                    root.drag-hover-row = -1;
+                                }
+                                drag-moved(mx, my) => {
+                                    root.drag-x = Theme.sidebar-width + mx;
+                                    root.drag-y = Theme.toolbar-height + 32px + file-list.viewport-y + self.y + my;
+                                    root.drag-over-sidebar = root.drag-x < Theme.sidebar-width;
+                                    if !root.drag-over-sidebar {
+                                        root.drag-hover-row = floor((root.drag-y - Theme.toolbar-height - 32px - file-list.viewport-y) / Theme.row-height);
+                                    } else {
+                                        root.drag-hover-row = -1;
+                                    }
+                                }
+                                drag-ended(mx, my) => {
+                                    if root.drag-over-sidebar && root.drag-is-dir {
+                                        root.pin-entry(root.drag-source-idx);
+                                    } else if root.drag-hover-row >= 0 && root.drag-hover-row != root.drag-source-idx {
+                                        root.move-entry-to(root.drag-source-idx, root.drag-hover-row);
+                                    }
+                                    root.drag-active = false;
+                                    root.drag-source-idx = -1;
+                                    root.drag-over-sidebar = false;
+                                    root.drag-hover-row = -1;
+                                }
+                            }
+                        }
+
+                        // Empty folder state
+                        if entries.length == 0 : Rectangle {
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 10px;
+                                Icon {
+                                    name: "folder";
+                                    size: 40px;
+                                    icon-color: Theme.text-dim;
+                                    x: (parent.width - self.width) / 2;
+                                }
+                                Text {
+                                    text: "This folder is empty";
+                                    color: Theme.text-dim;
+                                    font-size: 13.5px;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                        }
+
+                        // Translucent Theme-Synced Rectangular Selection Lasso
+                        if root.lasso-active : Rectangle {
+                            x: root.lasso-x;
+                            y: root.lasso-y;
+                            width: root.lasso-w;
+                            height: root.lasso-h;
+                            background: Theme.accent.with-alpha(0.18);
+                            border-width: 1.5px;
+                            border-color: Theme.accent;
+                            border-radius: 4px;
+                        }
+                    }
+                }
+                if Theme.show-preview : Rectangle { width: 1px; background: Theme.border; }
+
+                // Right Preview Pane
+                if Theme.show-preview : Rectangle {
+                    width: 280px;
+                    background: Theme.bg-surface;
+
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+
+                        Text {
+                            text: "PREVIEW";
+                            color: Theme.text-dim;
+                            font-size: 10px;
+                            font-weight: 700;
+                            letter-spacing: 1.4px;
+                        }
+
+                        if root.preview-has-image : Rectangle {
+                            height: 200px;
+                            background: Theme.bg-elevated;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            clip: true;
+                            Image {
+                                width: 100%;
+                                height: 100%;
+                                source: root.preview-image;
+                                image-fit: contain;
+                            }
+                        }
+
+                        if !root.preview-has-image && root.preview-text != "" : Rectangle {
+                            height: 240px;
+                            background: Theme.bg-elevated;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            clip: true;
+                            Text {
+                                x: 10px; y: 10px;
+                                width: parent.width - 20px;
+                                height: parent.height - 20px;
+                                text: root.preview-text;
+                                color: Theme.text-secondary;
+                                font-family: "monospace";
+                                font-size: 11px;
+                                wrap: word-wrap;
+                                overflow: elide;
+                            }
+                        }
+
+                        if !root.preview-has-image && root.preview-text == "" : Rectangle {
+                            height: 120px;
+                            background: Theme.bg-elevated;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            Icon {
+                                name: root.preview-kind == "Folder" ? "folder" : "file";
+                                size: 36px;
+                                icon-color: Theme.text-dim;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+
+                        Text {
+                            text: root.preview-title;
+                            color: Theme.text-primary;
+                            font-size: 13px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+
+                        if root.preview-meta != "" : Text {
+                            text: root.preview-meta;
+                            color: Theme.text-secondary;
+                            font-size: 11.5px;
+                            wrap: word-wrap;
+                        }
+
+                        Rectangle { vertical-stretch: 1; }
                     }
                 }
             }
 
-            // Status bar
-            StatusBar {
+            if Theme.show-status-bar : Rectangle { height: 1px; background: Theme.border; }
+
+            if Theme.show-status-bar : StatusBar {
                 item-count: root.item-count;
                 selected-info: root.selected-info;
                 disk-info: root.disk-info;
@@ -934,7 +1674,37 @@ export component MainWindow inherits Window {
         }
     }
 
-    // ── Floating Context Menu Overlay ────────────────────────────────────────
+    // ── Floating Drag Pill ──────────────────────────────────────────────────
+    if drag-active : Rectangle {
+        x: min(max(8px, root.drag-x + 12px), root.width - 220px);
+        y: min(max(8px, root.drag-y - 14px), root.height - 40px);
+        width: drag-pill-layout.preferred-width + 20px;
+        height: 30px;
+        background: Theme.bg-elevated;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.accent;
+
+        drag-pill-layout := HorizontalLayout {
+            x: 10px;
+            spacing: 8px;
+            Icon {
+                name: root.drag-over-sidebar && root.drag-is-dir ? "pin" : (root.drag-is-dir ? "folder" : "file");
+                size: 14px;
+                icon-color: Theme.accent;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                text: (root.drag-over-sidebar && root.drag-is-dir ? "Pin: " : "Move: ") + root.drag-name;
+                color: Theme.text-primary;
+                font-size: 12px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // ── Floating Context Menu Overlay (Fixed height!) ───────────────────────
     if ctx-visible : Rectangle {
         width: 100%;
         height: 100%;
@@ -952,22 +1722,58 @@ export component MainWindow inherits Window {
         Rectangle {
             x: root.ctx-x;
             y: root.ctx-y;
-            width: 210px;
-            background: Palette.bg-elevated;
-            border-radius: Palette.radius * 1.5;
+            width: 228px;
+            height: ctx-layout.preferred-height;
+            background: Theme.bg-elevated;
+            border-radius: 10px;
             border-width: 1px;
-            border-color: Palette.border-focus;
+            border-color: Theme.border;
 
-            VerticalLayout {
+            ctx-layout := VerticalLayout {
                 padding: 6px;
                 spacing: 2px;
 
-                ContextMenuItem {
-                    icon: "📂"; text: "Open"; shortcut: "Enter";
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "folder"; text: "Open"; shortcut: "Enter";
                     clicked => { root.ctx-visible = false; root.activate-selected(); }
                 }
-                ContextMenuItem {
-                    icon: "✏️"; text: "Rename"; shortcut: "F2";
+                if root.ctx-has-target && root.ctx-is-dir : ContextMenuItem {
+                    icon: "pin"; text: "Pin to Sidebar";
+                    clicked => { root.ctx-visible = false; root.pin-entry(root.selected-index); }
+                }
+                if root.ctx-has-target && root.ctx-is-dir : Rectangle {
+                    height: 30px;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 6px;
+                        Text { text: "Color:"; color: Theme.text-secondary; font-size: 11.5px; vertical-alignment: center; }
+                        for fc in [
+                            { id: "default", col: #6b7280 },
+                            { id: "blue",    col: #60a5fa },
+                            { id: "emerald", col: #34d399 },
+                            { id: "amber",   col: #fbbf24 },
+                            { id: "rose",    col: #fb7185 },
+                            { id: "violet",  col: #a78bfa },
+                            { id: "cyan",    col: #22d3ee },
+                        ] : Rectangle {
+                            width: 14px; height: 14px; y: 8px;
+                            border-radius: 7px;
+                            background: fc.col;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            TouchArea {
+                                width: 100%; height: 100%;
+                                clicked => {
+                                    root.ctx-visible = false;
+                                    root.set-folder-color(fc.id);
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "rename"; text: "Rename"; shortcut: "F2";
                     clicked => {
                         root.ctx-visible = false;
                         if root.selected-index >= 0 && root.selected-name != "" {
@@ -978,59 +1784,931 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
-                ContextMenuItem {
-                    icon: "📋"; text: "Copy"; shortcut: "Ctrl+C";
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "copy"; text: "Copy"; shortcut: "Ctrl+C";
                     clicked => { root.ctx-visible = false; root.copy-selected(); }
                 }
-                ContextMenuItem {
-                    icon: "✂️"; text: "Cut"; shortcut: "Ctrl+X";
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "cut"; text: "Cut"; shortcut: "Ctrl+X";
                     clicked => { root.ctx-visible = false; root.cut-selected(); }
                 }
-                ContextMenuItem {
-                    icon: "📥"; text: "Paste"; shortcut: "Ctrl+V";
-                    clicked => { root.ctx-visible = false; root.paste-clipboard(); }
-                }
-                ContextMenuItem {
-                    icon: "📄"; text: "Duplicate"; shortcut: "Ctrl+D";
-                    clicked => { root.ctx-visible = false; root.duplicate-selected(); }
-                }
-                ContextMenuItem {
-                    icon: "🔗"; text: "Copy Path"; shortcut: "Ctrl+Shift+C";
-                    clicked => { root.ctx-visible = false; root.copy-path(); }
-                }
-
-                Rectangle { height: 1px; background: Palette.border; }
-
-                ContextMenuItem {
-                    icon: root.is-selected-archive ? "📦" : "📦+";
-                    text: root.is-selected-archive ? "Extract Archive" : "Compress to ZIP";
+                if !root.ctx-has-target : ContextMenuItem {
+                    icon: "folder-plus"; text: "New Folder"; shortcut: "Ctrl+Shift+N";
                     clicked => {
                         root.ctx-visible = false;
-                        if root.is-selected-archive {
-                            root.extract-archive();
-                        } else {
-                            root.compress-selected();
+                        root.dialog-title = "Create New Folder";
+                        root.dialog-value = "New Folder";
+                        root.dialog-action = "new_folder";
+                        root.dialog-visible = true;
+                    }
+                }
+                if !root.ctx-has-target : ContextMenuItem {
+                    icon: "file-plus"; text: "New File"; shortcut: "Ctrl+N";
+                    clicked => {
+                        root.ctx-visible = false;
+                        root.dialog-title = "Create New File";
+                        root.dialog-value = "new_file.txt";
+                        root.dialog-action = "new_file";
+                        root.dialog-visible = true;
+                    }
+                }
+                if root.has-clipboard : ContextMenuItem {
+                    icon: "paste"; text: "Paste"; shortcut: "Ctrl+V";
+                    clicked => { root.ctx-visible = false; root.paste-clipboard(); }
+                }
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "copy"; text: "Duplicate"; shortcut: "Ctrl+D";
+                    clicked => { root.ctx-visible = false; root.duplicate-selected(); }
+                }
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "symlink"; text: "Create Symlink";
+                    clicked => {
+                        root.ctx-visible = false;
+                        if root.selected-index >= 0 && root.selected-name != "" {
+                            root.dialog-title = "Create Symlink";
+                            root.dialog-value = root.selected-name + ".link";
+                            root.dialog-action = "create_symlink";
+                            root.dialog-visible = true;
                         }
                     }
                 }
-                ContextMenuItem {
-                    icon: "💻"; text: "Terminal Here"; shortcut: "Ctrl+T";
-                    clicked => { root.ctx-visible = false; root.open-terminal(); }
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "copy"; text: "Copy Path"; shortcut: "Ctrl+Shift+C";
+                    clicked => { root.ctx-visible = false; root.copy-path(); }
+                }
+
+                Rectangle { height: 1px; background: Theme.border; }
+
+                if root.ctx-has-target && root.is-selected-archive : ContextMenuItem {
+                    icon: "archive";
+                    text: "View / Extract Archive";
+                    clicked => {
+                        root.ctx-visible = false;
+                        root.open-archive-viewer();
+                    }
+                }
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "archive";
+                    text: root.is-selected-archive ? "Extract to Subfolder" : "Compress to ZIP";
+                    clicked => {
+                        root.ctx-visible = false;
+                        if root.is-selected-archive { root.extract-archive(); } else { root.compress-selected(); }
+                    }
+                }
+                if !root.ctx-has-target : ContextMenuItem {
+                    icon: "refresh"; text: "Refresh"; shortcut: "F5";
+                    clicked => { root.ctx-visible = false; root.refresh(); }
+                }
+                if !root.ctx-has-target : ContextMenuItem {
+                    icon: Theme.show-hidden ? "eye-off" : "eye";
+                    text: Theme.show-hidden ? "Hide Hidden Files" : "Show Hidden Files";
+                    shortcut: "Ctrl+H";
+                    clicked => { root.ctx-visible = false; root.toggle-hidden(); }
                 }
                 ContextMenuItem {
-                    icon: "ℹ️"; text: "Properties"; shortcut: "Ctrl+I";
+                    icon: "terminal"; text: "Open Terminal Here"; shortcut: "Ctrl+T";
+                    clicked => { root.ctx-visible = false; root.open-terminal(); }
+                }
+                if !root.ctx-has-target : ContextMenuItem {
+                    icon: "shield"; text: "Open Folder as Root";
+                    clicked => { root.ctx-visible = false; root.open-as-root(); }
+                }
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "info"; text: "Properties"; shortcut: "Ctrl+I";
                     clicked => { root.ctx-visible = false; root.show-properties(); }
                 }
 
-                Rectangle { height: 1px; background: Palette.border; }
+                if root.ctx-has-target : Rectangle { height: 1px; background: Theme.border; }
 
-                ContextMenuItem {
-                    icon: "🗑"; text: "Move to Trash"; shortcut: "Del"; is-danger: true;
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "trash"; text: "Move to Trash"; shortcut: "Del"; is-danger: true;
                     clicked => { root.ctx-visible = false; root.trash-selected(); }
                 }
+                if root.ctx-has-target : ContextMenuItem {
+                    icon: "warning"; text: "Delete Permanently"; shortcut: "Shift+Del"; is-danger: true;
+                    clicked => {
+                        root.ctx-visible = false;
+                        if Theme.confirm-delete {
+                            root.confirm-delete-visible = true;
+                        } else {
+                            root.permanent-delete();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Sidebar Context Menu Overlay ────────────────────────────────────────
+    if sb-ctx-visible : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: transparent;
+
+        TouchArea {
+            clicked => { root.sb-ctx-visible = false; }
+            pointer-event(pe) => {
+                if pe.kind == PointerEventKind.down { root.sb-ctx-visible = false; }
+            }
+        }
+
+        Rectangle {
+            x: root.sb-ctx-x;
+            y: root.sb-ctx-y;
+            width: 210px;
+            height: sb-ctx-layout.preferred-height;
+            background: Theme.bg-elevated;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            sb-ctx-layout := VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+
                 ContextMenuItem {
-                    icon: "⚠️"; text: "Delete Permanently"; shortcut: "Shift+Del"; is-danger: true;
-                    clicked => { root.ctx-visible = false; root.permanent-delete(); }
+                    icon: "folder"; text: "Open";
+                    clicked => {
+                        root.sb-ctx-visible = false;
+                        root.navigate-to(root.sb-ctx-path);
+                    }
+                }
+                if !root.sb-ctx-is-pinned : ContextMenuItem {
+                    icon: "pin"; text: "Pin to Pinned";
+                    clicked => {
+                        root.sb-ctx-visible = false;
+                        root.pin-path(root.sb-ctx-name, root.sb-ctx-path);
+                    }
+                }
+                if root.sb-ctx-is-pinned : ContextMenuItem {
+                    icon: "close"; text: "Unpin";
+                    clicked => {
+                        root.sb-ctx-visible = false;
+                        root.unpin-path(root.sb-ctx-path);
+                    }
+                }
+                ContextMenuItem {
+                    icon: "arrow-up"; text: "Move Up";
+                    clicked => {
+                        root.sb-ctx-visible = false;
+                        root.move-place-up(root.sb-ctx-path, root.sb-ctx-is-pinned);
+                    }
+                }
+                ContextMenuItem {
+                    icon: "arrow-down"; text: "Move Down";
+                    clicked => {
+                        root.sb-ctx-visible = false;
+                        root.move-place-down(root.sb-ctx-path, root.sb-ctx-is-pinned);
+                    }
+                }
+                ContextMenuItem {
+                    icon: "terminal"; text: "Open in Terminal";
+                    clicked => {
+                        root.sb-ctx-visible = false;
+                        root.open-terminal-at(root.sb-ctx-path);
+                    }
+                }
+                if !root.sb-ctx-is-pinned : Rectangle { height: 1px; background: Theme.border; }
+                if !root.sb-ctx-is-pinned : ContextMenuItem {
+                    icon: "eye-off"; text: "Hide from Places"; is-danger: true;
+                    clicked => {
+                        root.sb-ctx-visible = false;
+                        root.hide-place(root.sb-ctx-path);
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Settings Modal (2-Pane Precision Layout) ────────────────────────────
+    if settings-visible : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a0;
+
+        TouchArea { clicked => { root.settings-visible = false; } }
+
+        Rectangle {
+            width: 680px;
+            height: 440px;
+            background: Theme.bg-surface;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            x: (root.width - self.width) / 2;
+            y: (root.height - self.height) / 2;
+
+            property <int> active-tab: 0;
+
+            TouchArea { width: 100%; height: 100%; }
+
+            VerticalLayout {
+                spacing: 0px;
+
+                // Header
+                Rectangle {
+                    height: 46px;
+                    background: Theme.bg-elevated;
+                    border-top-left-radius: 8px;
+                    border-top-right-radius: 8px;
+
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        padding-right: 14px;
+                        Text {
+                            text: "Preferences";
+                            color: Theme.text-primary;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Rectangle {
+                            width: 26px; height: 26px;
+                            y: 10px;
+                            border-radius: 4px;
+                            background: close-set-ta.has-hover ? Theme.bg-hover : transparent;
+                            Icon { name: "close"; size: 14px; icon-color: Theme.text-secondary; x: 6px; y: 6px; }
+                            close-set-ta := TouchArea {
+                                width: 100%; height: 100%;
+                                clicked => { root.settings-visible = false; }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Theme.border; }
+
+                // Body: Left Rail + Right Pane
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 0px;
+
+                    // Left Category Rail
+                    Rectangle {
+                        width: 168px;
+                        background: Theme.bg-elevated;
+
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 4px;
+
+                            for tab in [
+                                { idx: 0, label: "Appearance" },
+                                { idx: 1, label: "Behavior" },
+                                { idx: 2, label: "Sidebar & Places" },
+                            ] : Rectangle {
+                                height: 32px;
+                                border-radius: 5px;
+                                background: active-tab == tab.idx ? Theme.bg-selected : (tab-ta.has-hover ? Theme.bg-hover : transparent);
+                                Text {
+                                    x: 12px;
+                                    text: tab.label;
+                                    color: active-tab == tab.idx ? Theme.text-primary : Theme.text-secondary;
+                                    font-size: 12.5px;
+                                    font-weight: active-tab == tab.idx ? 600 : 400;
+                                    vertical-alignment: center;
+                                }
+                                tab-ta := TouchArea {
+                                    width: 100%; height: 100%;
+                                    clicked => { active-tab = tab.idx; }
+                                }
+                            }
+
+                            Rectangle { vertical-stretch: 1; }
+                        }
+                    }
+
+                    Rectangle { width: 1px; background: Theme.border; }
+
+                    // Right Settings Pane
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: Theme.bg-surface;
+
+                        // Tab 0: Appearance
+                        if active-tab == 0 : VerticalLayout {
+                            padding: 20px;
+                            spacing: 18px;
+
+                            // Theme Segmented Control
+                            VerticalLayout {
+                                spacing: 8px;
+                                Text { text: "Color Scheme"; color: Theme.text-primary; font-size: 12.5px; font-weight: 600; }
+                                Rectangle {
+                                    height: 32px;
+                                    background: Theme.bg-elevated;
+                                    border-radius: 6px;
+                                    border-width: 1px;
+                                    border-color: Theme.border;
+
+                                    HorizontalLayout {
+                                        padding: 2px;
+                                        spacing: 2px;
+                                        for t in [
+                                            { id: "obsidian",   label: "Obsidian" },
+                                            { id: "catppuccin", label: "Catppuccin" },
+                                            { id: "nord",       label: "Nord" },
+                                            { id: "gruvbox",    label: "Gruvbox" },
+                                            { id: "light",      label: "Light" },
+                                        ] : Rectangle {
+                                            horizontal-stretch: 1;
+                                            border-radius: 4px;
+                                            background: Theme.theme-id == t.id ? Theme.bg-selected : (t-ta.has-hover ? Theme.bg-hover : transparent);
+                                            Text {
+                                                text: t.label;
+                                                color: Theme.theme-id == t.id ? Theme.accent : Theme.text-secondary;
+                                                font-size: 11.5px;
+                                                font-weight: Theme.theme-id == t.id ? 600 : 400;
+                                                vertical-alignment: center;
+                                                horizontal-alignment: center;
+                                            }
+                                            t-ta := TouchArea {
+                                                width: 100%; height: 100%;
+                                                clicked => {
+                                                    Theme.theme-id = t.id;
+                                                    root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Density Segmented Control
+                            VerticalLayout {
+                                spacing: 8px;
+                                Text { text: "Row Density"; color: Theme.text-primary; font-size: 12.5px; font-weight: 600; }
+                                Rectangle {
+                                    height: 32px;
+                                    background: Theme.bg-elevated;
+                                    border-radius: 6px;
+                                    border-width: 1px;
+                                    border-color: Theme.border;
+
+                                    HorizontalLayout {
+                                        padding: 2px;
+                                        spacing: 2px;
+                                        for d in [
+                                            { id: "compact",     label: "Compact" },
+                                            { id: "comfortable", label: "Comfortable" },
+                                            { id: "spacious",    label: "Spacious" },
+                                        ] : Rectangle {
+                                            horizontal-stretch: 1;
+                                            border-radius: 4px;
+                                            background: Theme.density == d.id ? Theme.bg-selected : (d-ta.has-hover ? Theme.bg-hover : transparent);
+                                            Text {
+                                                text: d.label;
+                                                color: Theme.density == d.id ? Theme.accent : Theme.text-secondary;
+                                                font-size: 11.5px;
+                                                font-weight: Theme.density == d.id ? 600 : 400;
+                                                vertical-alignment: center;
+                                                horizontal-alignment: center;
+                                            }
+                                            d-ta := TouchArea {
+                                                width: 100%; height: 100%;
+                                                clicked => {
+                                                    Theme.density = d.id;
+                                                    root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle { height: 1px; background: Theme.border; }
+
+                            // Columns & Chrome Checkboxes
+                            VerticalLayout {
+                                spacing: 11px;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    CheckBox {
+                                        checked <=> Theme.show-hidden;
+                                        toggled(v) => {
+                                            root.toggle-hidden();
+                                            root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir);
+                                        }
+                                    }
+                                    Text { text: "Show hidden files (Ctrl+H)"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    CheckBox {
+                                        checked <=> Theme.show-permissions;
+                                        toggled(v) => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir); }
+                                    }
+                                    Text { text: "Show Unix permissions column"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    CheckBox {
+                                        checked <=> Theme.show-git;
+                                        toggled(v) => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir); }
+                                    }
+                                    Text { text: "Show Git status column"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    CheckBox {
+                                        checked <=> Theme.show-sidebar;
+                                        toggled(v) => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir); }
+                                    }
+                                    Text { text: "Show sidebar (Ctrl+B)"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    CheckBox {
+                                        checked <=> Theme.show-status-bar;
+                                        toggled(v) => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir); }
+                                    }
+                                    Text { text: "Show bottom status bar"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; }
+                                }
+                            }
+                        }
+
+                        // Tab 1: Behavior
+                        if active-tab == 1 : VerticalLayout {
+                            padding: 20px;
+                            spacing: 14px;
+
+                            VerticalLayout {
+                                spacing: 11px;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    CheckBox {
+                                        checked <=> Theme.folders-first;
+                                        toggled(v) => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir); }
+                                    }
+                                    Text { text: "Sort directories before files"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    CheckBox {
+                                        checked <=> Theme.single-click-open;
+                                        toggled(v) => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir); }
+                                    }
+                                    Text { text: "Single-click to open items"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    CheckBox {
+                                        checked <=> Theme.confirm-delete;
+                                        toggled(v) => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir); }
+                                    }
+                                    Text { text: "Confirm before permanent delete (Shift+Del)"; color: Theme.text-primary; font-size: 12.5px; vertical-alignment: center; }
+                                }
+                            }
+
+                            Rectangle { height: 1px; background: Theme.border; }
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 6px;
+                                    Text { text: "Terminal Emulator"; color: Theme.text-primary; font-size: 12.5px; font-weight: 600; }
+                                    Rectangle {
+                                        height: 32px;
+                                        background: Theme.bg-elevated;
+                                        border-radius: 5px;
+                                        border-width: 1px;
+                                        border-color: term-input.has-focus ? Theme.border-focus : Theme.border;
+                                        term-input := TextInput {
+                                            x: 10px; width: parent.width - 20px; height: parent.height;
+                                            text <=> root.settings-terminal;
+                                            color: Theme.text-primary; font-family: "monospace"; font-size: 12px; vertical-alignment: center;
+                                            accepted => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, self.text, root.settings-editor, root.settings-default-dir); }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 6px;
+                                    Text { text: "Fallback Editor"; color: Theme.text-primary; font-size: 12.5px; font-weight: 600; }
+                                    Rectangle {
+                                        height: 32px;
+                                        background: Theme.bg-elevated;
+                                        border-radius: 5px;
+                                        border-width: 1px;
+                                        border-color: ed-input.has-focus ? Theme.border-focus : Theme.border;
+                                        ed-input := TextInput {
+                                            x: 10px; width: parent.width - 20px; height: parent.height;
+                                            text <=> root.settings-editor;
+                                            color: Theme.text-primary; font-family: "monospace"; font-size: 12px; vertical-alignment: center;
+                                            accepted => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, self.text, root.settings-default-dir); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text { text: "Default Startup Directory"; color: Theme.text-primary; font-size: 12.5px; font-weight: 600; }
+                                Rectangle {
+                                    height: 32px;
+                                    background: Theme.bg-elevated;
+                                    border-radius: 5px;
+                                    border-width: 1px;
+                                    border-color: defdir-input.has-focus ? Theme.border-focus : Theme.border;
+                                    defdir-input := TextInput {
+                                        x: 10px; width: parent.width - 20px; height: parent.height;
+                                        text <=> root.settings-default-dir;
+                                        color: Theme.text-primary; font-family: "monospace"; font-size: 12px; vertical-alignment: center;
+                                        accepted => { root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, self.text); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Tab 2: Sidebar & Places
+                        if active-tab == 2 : VerticalLayout {
+                            padding: 20px;
+                            spacing: 14px;
+
+                            Text { text: "Sidebar Management"; color: Theme.text-primary; font-size: 12.5px; font-weight: 600; }
+                            Text {
+                                text: "Right-click any item in Pinned or Places & Drives to move it up/down, pin/unpin, or hide it. Drag any folder onto the sidebar to pin it.";
+                                color: Theme.text-secondary;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+
+                            Rectangle { height: 1px; background: Theme.border; }
+
+                            Rectangle {
+                                width: 190px; height: 32px;
+                                background: reset-places-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                border-radius: 5px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                Text { text: "Reset Places & Order"; color: Theme.text-primary; font-size: 12px; vertical-alignment: center; horizontal-alignment: center; }
+                                reset-places-ta := TouchArea {
+                                    width: 100%; height: 100%;
+                                    clicked => { root.reset-hidden-places(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Theme.border; }
+
+                // Footer
+                Rectangle {
+                    height: 48px;
+                    background: Theme.bg-elevated;
+                    border-bottom-left-radius: 8px;
+                    border-bottom-right-radius: 8px;
+
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        padding-right: 14px;
+                        alignment: end;
+                        Rectangle {
+                            width: 84px; height: 30px;
+                            y: 9px;
+                            background: done-set-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                            border-radius: 5px;
+                            Text { text: "Close"; color: #ffffff; font-size: 12px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+                            done-set-ta := TouchArea {
+                                width: 100%; height: 100%;
+                                clicked => {
+                                    root.save-settings(Theme.theme-id, Theme.density, Theme.show-hidden, Theme.show-permissions, Theme.show-git, Theme.show-status-bar, Theme.show-sidebar, Theme.folders-first, Theme.single-click-open, Theme.confirm-delete, root.settings-terminal, root.settings-editor, root.settings-default-dir);
+                                    root.settings-visible = false;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── System-Wide Fuzzy Search Modal ──────────────────────────────────────
+    if global-search-visible : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a0;
+
+        TouchArea { clicked => { root.global-search-visible = false; } }
+
+        Rectangle {
+            width: 680px;
+            height: 500px;
+            background: Theme.bg-surface;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            x: (root.width - self.width) / 2;
+            y: (root.height - self.height) / 2;
+
+            TouchArea { width: 100%; height: 100%; }
+
+            VerticalLayout {
+                spacing: 0px;
+
+                // Search bar header
+                Rectangle {
+                    height: 52px;
+                    background: Theme.bg-elevated;
+                    border-top-left-radius: 8px;
+                    border-top-right-radius: 8px;
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 14px;
+                        spacing: 10px;
+
+                        Icon { name: "search"; size: 16px; icon-color: Theme.accent; y: 18px; }
+
+                        gs-input := TextInput {
+                            horizontal-stretch: 1;
+                            height: parent.height;
+                            text <=> root.global-search-query;
+                            color: Theme.text-primary;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                            init => { self.focus(); self.select-all(); }
+                            edited => { root.run-global-search(self.text); }
+                            accepted => { root.run-global-search(self.text); }
+                        }
+
+                        Text {
+                            text: root.global-search-status;
+                            color: Theme.text-dim;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle {
+                            width: 26px; height: 26px; y: 13px; border-radius: 4px;
+                            background: close-gs-ta.has-hover ? Theme.bg-hover : transparent;
+                            Icon { name: "close"; size: 14px; icon-color: Theme.text-secondary; x: 6px; y: 6px; }
+                            close-gs-ta := TouchArea {
+                                width: 100%; height: 100%;
+                                clicked => { root.global-search-visible = false; }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Theme.border; }
+
+                // Results list
+                ListView {
+                    vertical-stretch: 1;
+
+                    for res in root.global-search-results : Rectangle {
+                        height: 44px;
+                        background: res-ta.has-hover ? Theme.bg-hover : transparent;
+
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            spacing: 10px;
+
+                            Icon {
+                                name: res.is-dir ? "folder" : "file";
+                                size: 16px;
+                                icon-color: res.is-dir ? Theme.accent : Theme.text-secondary;
+                                y: 14px;
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: res.name;
+                                    color: Theme.text-primary;
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: res.path;
+                                    color: Theme.text-dim;
+                                    font-family: "monospace";
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+
+                        res-ta := TouchArea {
+                            width: 100%; height: 100%;
+                            clicked => {
+                                root.global-search-visible = false;
+                                root.open-search-result(res.path, res.is-dir);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Archive Viewer & Extractor Modal ────────────────────────────────────
+    if archive-visible : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #000000a0;
+
+        TouchArea { clicked => { root.archive-visible = false; } }
+
+        Rectangle {
+            width: 640px;
+            height: 480px;
+            background: Theme.bg-surface;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            x: (root.width - self.width) / 2;
+            y: (root.height - self.height) / 2;
+
+            TouchArea { width: 100%; height: 100%; }
+
+            VerticalLayout {
+                spacing: 0px;
+
+                // Header
+                Rectangle {
+                    height: 46px;
+                    background: Theme.bg-elevated;
+                    border-top-left-radius: 8px;
+                    border-top-right-radius: 8px;
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 14px;
+                        spacing: 10px;
+                        Icon { name: "archive"; size: 16px; icon-color: Theme.accent; y: 15px; }
+                        Text {
+                            text: root.archive-name;
+                            color: Theme.text-primary;
+                            font-size: 13.5px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.archive-status;
+                            color: Theme.text-dim;
+                            font-size: 11.5px;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            width: 26px; height: 26px; y: 10px; border-radius: 4px;
+                            background: close-arch-ta.has-hover ? Theme.bg-hover : transparent;
+                            Icon { name: "close"; size: 14px; icon-color: Theme.text-secondary; x: 6px; y: 6px; }
+                            close-arch-ta := TouchArea {
+                                width: 100%; height: 100%;
+                                clicked => { root.archive-visible = false; }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Theme.border; }
+
+                // Archive Entry List
+                ListView {
+                    vertical-stretch: 1;
+
+                    for item in root.archive-entries : Rectangle {
+                        height: 28px;
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 8px;
+                            Icon {
+                                name: item.is-dir ? "folder" : "file";
+                                size: 14px;
+                                icon-color: item.is-dir ? Theme.accent : Theme.text-secondary;
+                                y: 7px;
+                            }
+                            Text {
+                                text: item.name;
+                                color: Theme.text-primary;
+                                font-family: "monospace";
+                                font-size: 12px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: item.size;
+                                color: Theme.text-dim;
+                                font-size: 11.5px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Theme.border; }
+
+                // Footer Actions
+                Rectangle {
+                    height: 50px;
+                    background: Theme.bg-elevated;
+                    border-bottom-left-radius: 8px;
+                    border-bottom-right-radius: 8px;
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 14px;
+                        spacing: 8px;
+                        alignment: end;
+
+                        Rectangle {
+                            width: 110px; height: 30px; y: 10px;
+                            background: ext-here-ta.has-hover ? Theme.bg-hover : Theme.bg-surface;
+                            border-radius: 5px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            Text { text: "Extract Here"; color: Theme.text-primary; font-size: 12px; vertical-alignment: center; horizontal-alignment: center; }
+                            ext-here-ta := TouchArea {
+                                width: 100%; height: 100%;
+                                clicked => {
+                                    root.archive-visible = false;
+                                    root.extract-archive-here();
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 150px; height: 30px; y: 10px;
+                            background: ext-sub-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                            border-radius: 5px;
+                            Text { text: "Extract to Subfolder"; color: #ffffff; font-size: 12px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+                            ext-sub-ta := TouchArea {
+                                width: 100%; height: 100%;
+                                clicked => {
+                                    root.archive-visible = false;
+                                    root.extract-archive();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Confirm Permanent Delete Modal ──────────────────────────────────────
+    if confirm-delete-visible : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000090;
+
+        TouchArea { clicked => { root.confirm-delete-visible = false; } }
+
+        Rectangle {
+            width: 390px;
+            height: 156px;
+            background: Theme.bg-elevated;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.danger;
+            x: (root.width - self.width) / 2;
+            y: (root.height - self.height) / 2;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                Text { text: "Delete Permanently?"; color: Theme.danger; font-size: 15px; font-weight: 700; }
+                Text {
+                    text: "This will permanently delete \"" + root.selected-name + "\" without moving it to Trash.";
+                    color: Theme.text-secondary; font-size: 12.5px; wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px; alignment: end;
+                    Rectangle {
+                        width: 80px; height: 32px;
+                        background: cdel-cancel-ta.has-hover ? Theme.bg-hover : Theme.bg-surface;
+                        border-radius: 8px;
+                        Text { text: "Cancel"; color: Theme.text-secondary; font-size: 12.5px; vertical-alignment: center; horizontal-alignment: center; }
+                        cdel-cancel-ta := TouchArea { width: 100%; height: 100%; clicked => { root.confirm-delete-visible = false; } }
+                    }
+                    Rectangle {
+                        width: 90px; height: 32px;
+                        background: cdel-ok-ta.has-hover ? Theme.danger.brighter(0.1) : Theme.danger;
+                        border-radius: 8px;
+                        Text { text: "Delete"; color: #ffffff; font-size: 12.5px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+                        cdel-ok-ta := TouchArea {
+                            width: 100%; height: 100%;
+                            clicked => {
+                                root.confirm-delete-visible = false;
+                                root.permanent-delete();
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1040,60 +2718,52 @@ export component MainWindow inherits Window {
     if dialog-visible : Rectangle {
         width: 100%;
         height: 100%;
-        background: #000000a0;
+        background: #00000090;
 
-        TouchArea {
-            clicked => { root.dialog-visible = false; }
-        }
+        TouchArea { clicked => { root.dialog-visible = false; } }
 
         Rectangle {
-            width: 380px;
-            height: 150px;
-            background: Palette.bg-elevated;
-            border-radius: Palette.radius * 2;
+            width: 400px;
+            height: 164px;
+            background: Theme.bg-elevated;
+            border-radius: 12px;
             border-width: 1px;
-            border-color: Palette.border-focus;
+            border-color: Theme.border;
             x: (root.width - self.width) / 2;
             y: (root.height - self.height) / 2;
 
             VerticalLayout {
-                padding: 16px;
-                spacing: 12px;
+                padding: 20px;
+                spacing: 14px;
 
                 Text {
                     text: root.dialog-title;
-                    color: Palette.text-primary;
-                    font-size: 14px;
+                    color: Theme.text-primary;
+                    font-size: 15px;
                     font-weight: 700;
                 }
 
                 Rectangle {
-                    height: 34px;
-                    background: Palette.bg-surface;
-                    border-radius: Palette.radius;
+                    height: 36px;
+                    background: Theme.bg-surface;
+                    border-radius: 8px;
                     border-width: 1px;
-                    border-color: Palette.border;
+                    border-color: modal-input.has-focus ? Theme.border-focus : Theme.border;
 
                     modal-input := TextInput {
-                        x: 10px; y: 0;
-                        width: parent.width - 20px;
+                        x: 12px; y: 0;
+                        width: parent.width - 24px;
                         height: parent.height;
                         text: root.dialog-value;
-                        color: Palette.text-primary;
+                        color: Theme.text-primary;
                         font-size: 13px;
                         vertical-alignment: center;
-                        init => {
-                            self.focus();
-                            self.select-all();
-                        }
+                        init => { self.focus(); self.select-all(); }
                         accepted => {
-                            if root.dialog-action == "new_folder" {
-                                root.create-folder(self.text);
-                            } else if root.dialog-action == "new_file" {
-                                root.create-file(self.text);
-                            } else {
-                                root.rename-item(self.text);
-                            }
+                            if root.dialog-action == "new_folder" { root.create-folder(self.text); }
+                            else if root.dialog-action == "new_file" { root.create-file(self.text); }
+                            else if root.dialog-action == "create_symlink" { root.create-symlink(self.text); }
+                            else { root.rename-item(self.text); }
                             root.dialog-visible = false;
                         }
                     }
@@ -1104,44 +2774,25 @@ export component MainWindow inherits Window {
                     alignment: end;
 
                     Rectangle {
-                        width: 75px; height: 30px;
-                        background: cancel-btn-ta.has-hover ? Palette.bg-hover : Palette.bg-surface;
-                        border-radius: Palette.radius;
-                        Text {
-                            text: "Cancel";
-                            color: Palette.text-secondary;
-                            font-size: 12px;
-                            vertical-alignment: center;
-                            horizontal-alignment: center;
-                        }
-                        cancel-btn-ta := TouchArea {
-                            width: 100%; height: 100%;
-                            clicked => { root.dialog-visible = false; }
-                        }
+                        width: 80px; height: 32px;
+                        background: cancel-btn-ta.has-hover ? Theme.bg-hover : Theme.bg-surface;
+                        border-radius: 8px;
+                        Text { text: "Cancel"; color: Theme.text-secondary; font-size: 12.5px; vertical-alignment: center; horizontal-alignment: center; }
+                        cancel-btn-ta := TouchArea { width: 100%; height: 100%; clicked => { root.dialog-visible = false; } }
                     }
 
                     Rectangle {
-                        width: 75px; height: 30px;
-                        background: ok-btn-ta.has-hover ? Palette.accent-hover : Palette.accent;
-                        border-radius: Palette.radius;
-                        Text {
-                            text: "OK";
-                            color: #ffffff;
-                            font-size: 12px;
-                            font-weight: 700;
-                            vertical-alignment: center;
-                            horizontal-alignment: center;
-                        }
+                        width: 80px; height: 32px;
+                        background: ok-btn-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                        border-radius: 8px;
+                        Text { text: "OK"; color: #ffffff; font-size: 12.5px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
                         ok-btn-ta := TouchArea {
                             width: 100%; height: 100%;
                             clicked => {
-                                if root.dialog-action == "new_folder" {
-                                    root.create-folder(modal-input.text);
-                                } else if root.dialog-action == "new_file" {
-                                    root.create-file(modal-input.text);
-                                } else {
-                                    root.rename-item(modal-input.text);
-                                }
+                                if root.dialog-action == "new_folder" { root.create-folder(modal-input.text); }
+                                else if root.dialog-action == "new_file" { root.create-file(modal-input.text); }
+                                else if root.dialog-action == "create_symlink" { root.create-symlink(modal-input.text); }
+                                else { root.rename-item(modal-input.text); }
                                 root.dialog-visible = false;
                             }
                         }
@@ -1155,89 +2806,55 @@ export component MainWindow inherits Window {
     if props-visible : Rectangle {
         width: 100%;
         height: 100%;
-        background: #000000a0;
+        background: #00000090;
 
-        TouchArea {
-            clicked => { root.props-visible = false; }
-        }
+        TouchArea { clicked => { root.props-visible = false; } }
 
         Rectangle {
             width: 480px;
-            background: Palette.bg-elevated;
-            border-radius: Palette.radius * 2;
+            height: props-layout.preferred-height;
+            background: Theme.bg-elevated;
+            border-radius: 12px;
             border-width: 1px;
-            border-color: Palette.border-focus;
+            border-color: Theme.border;
             x: (root.width - self.width) / 2;
             y: (root.height - self.height) / 2;
 
-            VerticalLayout {
-                padding: 20px;
+            props-layout := VerticalLayout {
+                padding: 22px;
                 spacing: 12px;
 
-                Text {
-                    text: "Properties: " + root.props-name;
-                    color: Palette.text-primary;
-                    font-size: 15px;
-                    font-weight: 700;
-                }
+                Text { text: "Properties: " + root.props-name; color: Theme.text-primary; font-size: 15px; font-weight: 700; }
+                Rectangle { height: 1px; background: Theme.border; }
 
-                Rectangle { height: 1px; background: Palette.border; }
-
-                // Info Rows
+                HorizontalLayout { spacing: 8px; Text { text: "Path:"; color: Theme.text-dim; width: 90px; font-size: 12px; } Text { text: root.props-path; color: Theme.text-primary; font-size: 12px; horizontal-stretch: 1; overflow: elide; } }
+                HorizontalLayout { spacing: 8px; Text { text: "Type:"; color: Theme.text-dim; width: 90px; font-size: 12px; } Text { text: root.props-type; color: Theme.text-primary; font-size: 12px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "Size:"; color: Theme.text-dim; width: 90px; font-size: 12px; } Text { text: root.props-size; color: Theme.text-primary; font-size: 12px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "Modified:"; color: Theme.text-dim; width: 90px; font-size: 12px; } Text { text: root.props-modified; color: Theme.text-primary; font-size: 12px; horizontal-stretch: 1; } }
+                HorizontalLayout { spacing: 8px; Text { text: "Perms:"; color: Theme.text-dim; width: 90px; font-size: 12px; } Text { text: root.props-permissions; color: Theme.text-primary; font-family: "monospace"; font-size: 12px; horizontal-stretch: 1; } }
                 HorizontalLayout {
                     spacing: 8px;
-                    Text { text: "Path:"; color: Palette.text-dim; width: 90px; font-size: 12px; }
-                    Text { text: root.props-path; color: Palette.text-primary; font-size: 12px; horizontal-stretch: 1; overflow: elide; }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text { text: "Type:"; color: Palette.text-dim; width: 90px; font-size: 12px; }
-                    Text { text: root.props-type; color: Palette.text-primary; font-size: 12px; horizontal-stretch: 1; }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text { text: "Size:"; color: Palette.text-dim; width: 90px; font-size: 12px; }
-                    Text { text: root.props-size; color: Palette.text-primary; font-size: 12px; horizontal-stretch: 1; }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text { text: "Modified:"; color: Palette.text-dim; width: 90px; font-size: 12px; }
-                    Text { text: root.props-modified; color: Palette.text-primary; font-size: 12px; horizontal-stretch: 1; }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text { text: "Perms:"; color: Palette.text-dim; width: 90px; font-size: 12px; }
-                    Text { text: root.props-permissions; color: Palette.text-primary; font-family: "monospace"; font-size: 12px; horizontal-stretch: 1; }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text { text: "BLAKE3:"; color: Palette.text-dim; width: 90px; font-size: 12px; }
-                    Text { text: root.props-checksum; color: Palette.accent; font-family: "monospace"; font-size: 11px; horizontal-stretch: 1; overflow: elide; }
+                    Text { text: "BLAKE3:"; color: Theme.text-dim; width: 90px; font-size: 12px; }
+                    Text { text: root.props-checksum; color: Theme.accent; font-family: "monospace"; font-size: 11px; horizontal-stretch: 1; overflow: elide; }
                     Rectangle {
-                        width: 70px; height: 22px;
-                        background: cs-btn-ta.has-hover ? Palette.bg-hover : Palette.bg-surface;
-                        border-radius: 4px;
-                        Text { text: "Calculate"; font-size: 10px; color: Palette.text-secondary; vertical-alignment: center; horizontal-alignment: center; }
-                        cs-btn-ta := TouchArea {
-                            width: 100%; height: 100%;
-                            clicked => { root.compute-checksum(); }
-                        }
+                        width: 74px; height: 24px;
+                        background: cs-btn-ta.has-hover ? Theme.bg-hover : Theme.bg-surface;
+                        border-radius: 6px;
+                        Text { text: "Calculate"; font-size: 11px; color: Theme.text-secondary; vertical-alignment: center; horizontal-alignment: center; }
+                        cs-btn-ta := TouchArea { width: 100%; height: 100%; clicked => { root.compute-checksum(); } }
                     }
                 }
 
-                Rectangle { height: 1px; background: Palette.border; }
+                Rectangle { height: 1px; background: Theme.border; }
 
                 HorizontalLayout {
                     alignment: end;
                     Rectangle {
-                        width: 80px; height: 30px;
-                        background: close-props-ta.has-hover ? Palette.accent-hover : Palette.accent;
-                        border-radius: Palette.radius;
-                        Text { text: "Close"; color: #ffffff; font-size: 12px; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; }
-                        close-props-ta := TouchArea {
-                            width: 100%; height: 100%;
-                            clicked => { root.props-visible = false; }
-                        }
+                        width: 84px; height: 32px;
+                        background: close-props-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                        border-radius: 8px;
+                        Text { text: "Close"; color: #ffffff; font-size: 12.5px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+                        close-props-ta := TouchArea { width: 100%; height: 100%; clicked => { root.props-visible = false; } }
                     }
                 }
             }
@@ -1248,82 +2865,66 @@ export component MainWindow inherits Window {
     if help-visible : Rectangle {
         width: 100%;
         height: 100%;
-        background: #000000a0;
+        background: #00000090;
 
-        TouchArea {
-            clicked => { root.help-visible = false; }
-        }
+        TouchArea { clicked => { root.help-visible = false; } }
 
         Rectangle {
-            width: 520px;
-            background: Palette.bg-elevated;
-            border-radius: Palette.radius * 2;
+            width: 540px;
+            height: help-layout.preferred-height;
+            background: Theme.bg-elevated;
+            border-radius: 12px;
             border-width: 1px;
-            border-color: Palette.border-focus;
+            border-color: Theme.border;
             x: (root.width - self.width) / 2;
             y: (root.height - self.height) / 2;
 
-            VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
+            help-layout := VerticalLayout {
+                padding: 22px;
+                spacing: 14px;
 
-                Text {
-                    text: "Keyboard Shortcuts";
-                    color: Palette.text-primary;
-                    font-size: 16px;
-                    font-weight: 700;
-                }
-
-                Rectangle { height: 1px; background: Palette.border; }
+                Text { text: "Keyboard Shortcuts"; color: Theme.text-primary; font-size: 16px; font-weight: 700; }
+                Rectangle { height: 1px; background: Theme.border; }
 
                 HorizontalLayout {
-                    spacing: 20px;
-
-                    // Left Column
+                    spacing: 24px;
                     VerticalLayout {
-                        spacing: 6px;
-                        horizontal-stretch: 1;
-                        Text { text: "Navigation"; color: Palette.accent; font-size: 11px; font-weight: 700; }
-                        Text { text: "↑ / ↓  —  Move Selection"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Enter  —  Open Folder / File"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Backspace  —  Parent Folder"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + L  —  Address Bar"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + F  —  Filter Search"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + H  —  Toggle Hidden"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + R / F5  —  Refresh"; color: Palette.text-secondary; font-size: 12px; }
+                        spacing: 6px; horizontal-stretch: 1;
+                        Text { text: "Navigation"; color: Theme.accent; font-size: 11px; font-weight: 700; }
+                        Text { text: "Up / Down  —  Move Selection"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Enter  —  Open Folder / File"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Backspace  —  Parent Folder"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + L  —  Address Bar"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + F  —  Filter Search"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + H  —  Toggle Hidden"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + ,  —  Settings"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + R / F5  —  Refresh"; color: Theme.text-secondary; font-size: 12px; }
                     }
-
-                    // Right Column
                     VerticalLayout {
-                        spacing: 6px;
-                        horizontal-stretch: 1;
-                        Text { text: "File Operations"; color: Palette.accent; font-size: 11px; font-weight: 700; }
-                        Text { text: "Ctrl + N  —  New File"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + Shift + N  —  New Folder"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "F2  —  Rename Item"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + C / X / V  —  Copy / Cut / Paste"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + D  —  Duplicate Item"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + Shift + C  —  Copy Path"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Delete  —  Move to Trash"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Shift + Del  —  Permanent Delete"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + I  —  File Properties"; color: Palette.text-secondary; font-size: 12px; }
-                        Text { text: "Ctrl + T  —  Open Terminal"; color: Palette.text-secondary; font-size: 12px; }
+                        spacing: 6px; horizontal-stretch: 1;
+                        Text { text: "File Operations"; color: Theme.accent; font-size: 11px; font-weight: 700; }
+                        Text { text: "Ctrl + N  —  New File"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + Shift + N  —  New Folder"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "F2  —  Rename Item"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + C / X / V  —  Copy / Cut / Paste"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + D  —  Duplicate Item"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + Shift + C  —  Copy Path"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Delete / Shift+Del  —  Trash / Delete"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + I  —  File Properties"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: "Ctrl + T  —  Open Terminal"; color: Theme.text-secondary; font-size: 12px; }
                     }
                 }
 
-                Rectangle { height: 1px; background: Palette.border; }
+                Rectangle { height: 1px; background: Theme.border; }
 
                 HorizontalLayout {
                     alignment: end;
                     Rectangle {
-                        width: 80px; height: 30px;
-                        background: close-help-ta.has-hover ? Palette.accent-hover : Palette.accent;
-                        border-radius: Palette.radius;
-                        Text { text: "Got It"; color: #ffffff; font-size: 12px; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; }
-                        close-help-ta := TouchArea {
-                            width: 100%; height: 100%;
-                            clicked => { root.help-visible = false; }
-                        }
+                        width: 84px; height: 32px;
+                        background: close-help-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                        border-radius: 8px;
+                        Text { text: "Got It"; color: #ffffff; font-size: 12.5px; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; }
+                        close-help-ta := TouchArea { width: 100%; height: 100%; clicked => { root.help-visible = false; } }
                     }
                 }
             }

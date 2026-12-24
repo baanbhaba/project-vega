@@ -48,12 +48,37 @@ pub fn copy_files(
                 break;
             }
 
-            let dest = dest_dir.join(src.file_name().unwrap_or_default());
+            let Some(fname) = src.file_name() else {
+                let _ = tx.send(OpResult::Error {
+                    path: src.clone(),
+                    reason: "Source has no filename".into(),
+                });
+                continue;
+            };
+            let dest = dest_dir.join(fname);
 
-            let result = if src.is_dir() {
+            if is_same_or_descendant(src, &dest) {
+                let _ = tx.send(OpResult::Error {
+                    path: src.clone(),
+                    reason: "Cannot copy a directory into itself or its descendant".into(),
+                });
+                continue;
+            }
+
+            let meta = match std::fs::symlink_metadata(src) {
+                Ok(m) => m,
+                Err(e) => {
+                    let _ = tx.send(OpResult::Error { path: src.clone(), reason: e.to_string() });
+                    continue;
+                }
+            };
+
+            let result = if meta.file_type().is_symlink() {
+                copy_symlink(src, &dest).map(|_| 0)
+            } else if meta.is_dir() {
                 copy_dir_recursive(src, &dest, &cancel)
             } else {
-                copy_single_file(src, &dest)
+                copy_single_file(src, &dest, &cancel)
             };
 
             match result {
@@ -99,23 +124,48 @@ pub fn move_files(
                 break;
             }
 
-            let dest = dest_dir.join(src.file_name().unwrap_or_default());
+            let Some(fname) = src.file_name() else {
+                let _ = tx.send(OpResult::Error {
+                    path: src.clone(),
+                    reason: "Source has no filename".into(),
+                });
+                continue;
+            };
+            let dest = dest_dir.join(fname);
 
-            // Try atomic rename first (same filesystem)
-            let result: anyhow::Result<()> = std::fs::rename(src, &dest)
-                .map(|_| ())
-                .map_err(anyhow::Error::from)
-                .or_else(|_| {
-                    // Cross-device: copy then delete
-                    if src.is_dir() {
+            if is_same_or_descendant(src, &dest) {
+                let _ = tx.send(OpResult::Error {
+                    path: src.clone(),
+                    reason: "Cannot move a directory into itself or its descendant".into(),
+                });
+                continue;
+            }
+
+            // Try atomic rename first (same filesystem); only fall back on EXDEV
+            let result: anyhow::Result<()> = match std::fs::rename(src, &dest) {
+                Ok(_) => Ok(()),
+                Err(e) if e.raw_os_error() == Some(libc::EXDEV) => (|| -> anyhow::Result<()> {
+                    let meta = std::fs::symlink_metadata(src)?;
+                    if meta.file_type().is_symlink() {
+                        copy_symlink(src, &dest)?;
+                        std::fs::remove_file(src)?;
+                    } else if meta.is_dir() {
                         copy_dir_recursive(src, &dest, &cancel)?;
-                        std::fs::remove_dir_all(src).map_err(anyhow::Error::from)?;
+                        if cancel.load(Ordering::Relaxed) {
+                            anyhow::bail!("Move cancelled before source removal");
+                        }
+                        std::fs::remove_dir_all(src)?;
                     } else {
-                        copy_single_file(src, &dest)?;
-                        let _ = std::fs::remove_file(src);
+                        copy_single_file(src, &dest, &cancel)?;
+                        if cancel.load(Ordering::Relaxed) {
+                            anyhow::bail!("Move cancelled before source removal");
+                        }
+                        std::fs::remove_file(src)?;
                     }
                     Ok(())
-                });
+                })(),
+                Err(e) => Err(anyhow::Error::from(e)),
+            };
 
             match result {
                 Ok(_) => {
@@ -150,15 +200,22 @@ pub fn trash_files(paths: Vec<PathBuf>) -> Vec<anyhow::Error> {
         .collect()
 }
 
-/// Permanently delete files (irreversible).
+/// Permanently delete files (irreversible). Refuses critical paths (`/`, `.`, `..`).
 pub fn delete_files_permanent(paths: Vec<PathBuf>) -> Vec<anyhow::Error> {
     paths
         .into_par_iter()
         .filter_map(|p| {
-            let result = if p.is_dir() {
-                std::fs::remove_dir_all(&p)
-            } else {
+            if is_critical_path(&p) {
+                return Some(anyhow::anyhow!("Refusing to delete critical path: {}", p.display()));
+            }
+            let meta = match std::fs::symlink_metadata(&p) {
+                Ok(m) => m,
+                Err(e) => return Some(anyhow::anyhow!("{}: {}", p.display(), e)),
+            };
+            let result = if meta.file_type().is_symlink() || !meta.is_dir() {
                 std::fs::remove_file(&p)
+            } else {
+                std::fs::remove_dir_all(&p)
             };
             result.err().map(|e| anyhow::anyhow!("{}: {}", p.display(), e))
         })
@@ -170,22 +227,104 @@ pub fn create_directory(path: &Path) -> anyhow::Result<()> {
     std::fs::create_dir_all(path).map_err(|e| anyhow::anyhow!("mkdir failed: {}", e))
 }
 
-/// Create a new empty file.
+/// Create a new empty file without clobbering an existing file or directory.
 pub fn create_file(path: &Path) -> anyhow::Result<()> {
-    std::fs::File::create(path)?;
+    if path.to_string_lossy().contains('\0') {
+        anyhow::bail!("Filename contains null byte");
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
     Ok(())
 }
 
-/// Rename a single file/directory.
+/// Rename a single file/directory without clobbering an empty/invalid target.
 pub fn rename_entry(from: &Path, to: &Path) -> anyhow::Result<()> {
+    if to.file_name().is_none() || to.to_string_lossy().contains('\0') {
+        anyhow::bail!("Invalid target name");
+    }
+    if is_same_or_descendant(from, to) && from != to {
+        anyhow::bail!("Cannot move a directory into its own descendant");
+    }
     std::fs::rename(from, to).map_err(|e| anyhow::anyhow!("rename failed: {}", e))
 }
 
 // ── Internals ──────────────────────────────────────────────────────────────
 
-fn copy_single_file(src: &Path, dest: &Path) -> anyhow::Result<u64> {
-    let size = std::fs::copy(src, dest)?;
-    Ok(size)
+fn is_critical_path(p: &Path) -> bool {
+    let s = p.to_string_lossy();
+    s == "/" || s == "." || s == ".." || p.components().count() <= 1 && p.has_root()
+}
+
+fn is_same_or_descendant(src: &Path, dest: &Path) -> bool {
+    let Ok(c_src) = std::fs::canonicalize(src) else {
+        return src == dest || dest.starts_with(src);
+    };
+    if let Ok(c_dest) = std::fs::canonicalize(dest) {
+        return c_dest == c_src || c_dest.starts_with(&c_src);
+    }
+    if let Some(parent) = dest.parent() {
+        if let Ok(c_parent) = std::fs::canonicalize(parent) {
+            return c_parent == c_src || c_parent.starts_with(&c_src);
+        }
+    }
+    dest == src || dest.starts_with(src)
+}
+
+fn copy_symlink(src: &Path, dest: &Path) -> anyhow::Result<()> {
+    let target = std::fs::read_link(src)?;
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, dest)?;
+    Ok(())
+}
+
+/// Atomic file copy: writes to a sibling temp file, syncs, and renames into place.
+/// On cancellation or I/O error, removes the partial temp file.
+fn copy_single_file(src: &Path, dest: &Path, cancel: &Arc<AtomicBool>) -> anyhow::Result<u64> {
+    use std::io::{Read, Write};
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp_name = format!(
+        ".{}.vega.tmp.{}",
+        dest.file_name().and_then(|n| n.to_str()).unwrap_or("file"),
+        std::process::id()
+    );
+    let tmp_path = dest.with_file_name(tmp_name);
+
+    let res: anyhow::Result<u64> = (|| {
+        let mut reader = std::fs::File::open(src)?;
+        let mut writer = std::fs::File::create(&tmp_path)?;
+        let mut buf = vec![0u8; 64 * 1024];
+        let mut total = 0u64;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                anyhow::bail!("Copy cancelled");
+            }
+            let n = reader.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            writer.write_all(&buf[..n])?;
+            total += n as u64;
+        }
+        writer.flush()?;
+        writer.sync_all()?;
+        if let Ok(meta) = std::fs::metadata(src) {
+            let _ = std::fs::set_permissions(&tmp_path, meta.permissions());
+        }
+        std::fs::rename(&tmp_path, dest)?;
+        Ok(total)
+    })();
+
+    if res.is_err() {
+        let _ = std::fs::remove_file(&tmp_path);
+    }
+    res
 }
 
 fn copy_dir_recursive(
@@ -197,15 +336,18 @@ fn copy_dir_recursive(
     let mut total = 0u64;
     for entry in std::fs::read_dir(src)? {
         if cancel.load(Ordering::Relaxed) {
-            break;
+            anyhow::bail!("Copy cancelled");
         }
         let entry = entry?;
         let src_child = entry.path();
         let dest_child = dest.join(entry.file_name());
-        if src_child.is_dir() {
+        let meta = std::fs::symlink_metadata(&src_child)?;
+        if meta.file_type().is_symlink() {
+            copy_symlink(&src_child, &dest_child)?;
+        } else if meta.is_dir() {
             total += copy_dir_recursive(&src_child, &dest_child, cancel)?;
         } else {
-            total += copy_single_file(&src_child, &dest_child)?;
+            total += copy_single_file(&src_child, &dest_child, cancel)?;
         }
     }
     Ok(total)

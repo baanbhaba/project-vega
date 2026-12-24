@@ -58,3 +58,48 @@ pub fn filter_by_extension<'a>(entries: &'a [FileEntry], ext: &str) -> Vec<&'a F
     let ext = ext.to_lowercase();
     entries.iter().filter(|e| e.extension == ext).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use crate::core::entry::{FileCategory, GitStatus};
+
+    fn entry(name: &str, ext: &str) -> FileEntry {
+        FileEntry {
+            path: PathBuf::from(format!("/tmp/{}", name)),
+            name: name.into(),
+            extension: ext.into(),
+            is_dir: false,
+            is_symlink: false,
+            size: 100,
+            modified: None,
+            category: FileCategory::Code,
+            git_status: GitStatus::None,
+            color_tag: None,
+            kanban_tag: None,
+            permissions: "rw-r--r--".into(),
+            selected: false,
+        }
+    }
+
+    #[test]
+    fn fuzzy_filter_empty_returns_all() {
+        let items = vec![entry("alpha.rs", "rs"), entry("beta.png", "png")];
+        assert_eq!(fuzzy_filter(&items, "").len(), 2);
+    }
+
+    #[test]
+    fn fuzzy_filter_matches_subsequence_and_typos() {
+        let items = vec![entry("ProjectsPortfolio.tsx", "tsx"), entry("notes.md", "md")];
+        let res = fuzzy_filter(&items, "prf");
+        assert_eq!(res.len(), 1);
+        assert_eq!(res[0].name, "ProjectsPortfolio.tsx");
+    }
+
+    #[test]
+    fn fuzzy_filter_no_match_returns_empty() {
+        let items = vec![entry("alpha.rs", "rs")];
+        assert!(fuzzy_filter(&items, "zzzzzz").is_empty());
+    }
+}

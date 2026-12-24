@@ -5,8 +5,58 @@
 
 use std::path::{Path, PathBuf};
 
+/// Reject null bytes and safely join a relative path within `base`,
+/// preventing `..` traversal or symlink escapes outside `base`.
+pub fn safe_join_within(base: &Path, rel: &Path) -> anyhow::Result<PathBuf> {
+    let rel_str = rel.to_string_lossy();
+    if rel_str.contains('\0') {
+        anyhow::bail!("Path contains null byte");
+    }
+    if rel.is_absolute() {
+        anyhow::bail!("Absolute path not allowed inside restricted root");
+    }
+
+    let mut clean = PathBuf::new();
+    for comp in rel.components() {
+        match comp {
+            std::path::Component::Normal(p) => clean.push(p),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                if !clean.pop() {
+                    anyhow::bail!("Path traversal escapes base directory");
+                }
+            }
+            std::path::Component::RootDir | std::path::Component::Prefix(_) => {
+                anyhow::bail!("Invalid path component");
+            }
+        }
+    }
+
+    let joined = base.join(&clean);
+    if base.exists() {
+        let canon_base = std::fs::canonicalize(base)?;
+        if joined.exists() {
+            let canon_joined = std::fs::canonicalize(&joined)?;
+            if !canon_joined.starts_with(&canon_base) {
+                anyhow::bail!("Symlink escapes base directory");
+            }
+        } else if let Some(parent) = joined.parent() {
+            if parent.exists() {
+                let canon_parent = std::fs::canonicalize(parent)?;
+                if !canon_parent.starts_with(&canon_base) {
+                    anyhow::bail!("Parent symlink escapes base directory");
+                }
+            }
+        }
+    }
+    Ok(joined)
+}
+
 /// Expand `~` to the user's home directory.
 pub fn expand_tilde(path: &str) -> PathBuf {
+    if path.contains('\0') {
+        return PathBuf::new();
+    }
     let trimmed = path.trim();
     if trimmed == "~" || trimmed == "~/" {
         if let Some(home) = dirs_next::home_dir() {
